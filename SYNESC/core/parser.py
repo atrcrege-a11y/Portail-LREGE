@@ -64,8 +64,11 @@ def parse_xml(content_bytes, filename=""):
     # Engarde exporte soit la competition elle-meme (<CompetitionIndividuelle>),
     # soit sa base d'engages (<BaseCompetitionIndividuelle>) : meme structure,
     # memes attributs. Les deux familles sont acceptees.
+    # ParEquipes : export des épreuves par équipes (Type="E"), même structure
+    # que les épreuves individuelles, les équipes sont portées par Tireur@Equipe.
     _RACINES = {"CompetitionIndividuelle", "CompetitionEquipe",
-                "CompetitionSynchrone", "Competition", "Epreuve"}
+                "CompetitionParEquipes", "CompetitionSynchrone",
+                "Competition", "Epreuve"}
     BALISES_ENGARDE = _RACINES | {"Base" + b for b in _RACINES}
     if root.tag not in BALISES_ENGARDE:
         raise ParseError(

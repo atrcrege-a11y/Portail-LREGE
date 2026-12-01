@@ -732,6 +732,50 @@ def upload_programme():
                 for table in page.extract_tables():
                     categories.extend(programme_par_ligne(table, full_text))
 
+        # ── FORMAT 0b : une colonne par arme (Epée / Sabre / Fleuret H&D), jour en en-tête,
+        #    lignes Appel / Scratch / Début (ex. Championnats d'Alsace M15)
+        if not categories:
+            m_cat0b = _re.search(r'\b(M\d{1,2}|V[1-4])\b', full_text)
+            def _arme_0b(txt):
+                low = str(txt or "").lower()
+                if "sabre" in low: return "S"
+                if "fleuret" in low: return "F"
+                if _re.search(r'[eé]p[eé]e', low): return "E"
+                return None
+            with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+                for page in pdf.pages[:2]:
+                    for table in page.extract_tables():
+                        if not table or not m_cat0b: continue
+                        def _ligne(pred):
+                            return next((i for i, r in enumerate(table)
+                                         if r and r[0] and pred(str(r[0]).lower())), None)
+                        i_app = _ligne(lambda t: "appel" in t)
+                        i_deb = _ligne(lambda t: "début" in t or "debut" in t or "assaut" in t)
+                        i_arm = next((i for i, r in enumerate(table)
+                                      if r and sum(1 for c in r if _arme_0b(c)) >= 2), None)
+                        i_jour = next((i for i, r in enumerate(table)
+                                       if r and any(c and re.search(r"samedi|dimanche", str(c), re.I) for c in r)), None)
+                        if None in (i_app, i_deb, i_arm): continue
+                        cat_0b = m_cat0b.group(1).upper()
+                        for j, h in enumerate(table[i_arm]):
+                            code = _arme_0b(h)
+                            if not code or j == 0: continue
+                            jour_txt = ""
+                            if i_jour is not None:
+                                jour_txt = next((str(c) for c in reversed(table[i_jour][:j+1]) if c and str(c).strip()), "")
+                            date_c = detecter_date(jour_txt) or date_globale
+                            cell = lambda i: str(table[i][j] or "") if j < len(table[i]) else ""
+                            categories.append({
+                                "cat":          f"{cat_0b}|{code}",
+                                "date":         date_c,
+                                "appel":        extraire_heure(cell(i_app)),
+                                "scratch":      extraire_heure(cell(i_app + 1)) if i_app + 1 < i_deb else None,
+                                "debut":        extraire_heure(cell(i_deb)),
+                                "equipe_appel": None,
+                                "equipe_debut": None,
+                                "equipe_info":  "à l'issue des épreuves individuelles",
+                            })
+
         # ── FORMAT 0 : catégories en colonnes (M15 | M20 | Vétérans | ...)
         # Tableau où une ligne contient plusieurs catégories en colonnes
         with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
