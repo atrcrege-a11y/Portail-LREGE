@@ -7,7 +7,8 @@ import io
 from openpyxl import Workbook
 
 from core.parser import construire_donnees
-from core.excel_commun import feuille_extranet, feuille_arbitres, feuille_recap_arbitres
+from core.excel_commun import (feuille_extranet, feuille_arbitres, feuille_recap_arbitres,
+                               feuille_fiches_controle)
 from core.excel_base import sc, mk_font, mk_fill, mk_align, border_all, gcl
 from core.config import BAREME_ARBITRES, COLORS
 from core.parser import date_avec_jour
@@ -112,6 +113,9 @@ class Lorraine(CompetitionBase):
         feuille_recap_arbitres(ws_recap, arbitres_all, dates_ordonnees,
                                titre_excel, plages, ws_arb_name="Arbitres",
                                responsables=_resp)
+
+        # Fiches de contrôle (émargement) par journée
+        feuille_fiches_controle(wb, dates_ordonnees, plages, titre_excel)
 
         # 1. Bilan Financier avec formules dynamiques
         ws_fin = wb.create_sheet("Bilan Financier")

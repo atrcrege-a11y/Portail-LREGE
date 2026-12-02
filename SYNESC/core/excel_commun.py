@@ -505,19 +505,21 @@ def feuille_recap_arbitres(ws, arbitres_list, dates_ordonnees, titre_comp,
     ws.sheet_view.showGridLines = False
 
 
+
 # ── Fiche de contrôle des arbitres (feuille d'émargement par journée)
 
 def feuille_fiches_controle(wb, dates_ordonnees, plages_arbitres, titre_comp,
                             ws_arb_name="Arbitres"):
     """
     Crée une feuille « Fiche <jour> » par journée d'arbitrage : fiche de contrôle
-    à faire signer (Arbitre, Diplôme, Tarif, Signature), reprise de la feuille
+    à faire signer (Arbitre, Diplôme, Arme, Tarif, Signature), reprise de la feuille
     Arbitres. Les formules suivent le statut : un arbitre « Libéré » n'apparaît
     pas (ligne vide) et n'entre pas dans le total.
     Une table Niveau / Tarif (barème) figure sous la liste.
     plages_arbitres : {date: (first_row, last_row)} retourné par feuille_arbitres
     """
     REF = ws_arb_name
+    NB_COLS = 5
     for date_str in dates_ordonnees:
         if date_str not in plages_arbitres:
             continue
@@ -529,18 +531,19 @@ def feuille_fiches_controle(wb, dates_ordonnees, plages_arbitres, titre_comp,
             nom_feuille = f"Fiche {jour} {date_str}"[:31]
         ws = wb.create_sheet(nom_feuille)
 
-        ws.merge_cells("A1:D1")
+        ws.merge_cells(f"A1:{chr(64 + NB_COLS)}1")
         c = ws.cell(row=1, column=1, value=f"FICHE DE CONTRÔLE DES ARBITRES : {label.upper()}")
         c.font = mk_font(bold=True, size=12, color="FFFFFF")
         c.fill = mk_fill("1F4E79"); c.alignment = mk_align(h="center"); c.border = border_all()
         ws.row_dimensions[1].height = 26
 
-        ws.merge_cells("A2:D2")
+        ws.merge_cells(f"A2:{chr(64 + NB_COLS)}2")
         c = ws.cell(row=2, column=1, value=titre_comp or "")
         c.font = mk_font(size=9, color="595959")
         c.alignment = mk_align(h="center")
 
-        for ci, lbl in [(1, "ARBITRES"), (2, "Diplôme"), (3, "TARIF"), (4, "SIGNATURE")]:
+        entetes = ["ARBITRES", "Diplôme", "Arme", "TARIF", "SIGNATURE"]
+        for ci, lbl in enumerate(entetes, start=1):
             sc(ws.cell(row=4, column=ci, value=lbl), bold=True, bg="D9E1F2", size=10)
             ws.cell(row=4, column=ci).alignment = mk_align(h="center")
 
@@ -548,10 +551,11 @@ def feuille_fiches_controle(wb, dates_ordonnees, plages_arbitres, titre_comp,
         for src in range(r1, r2 + 1):
             garde = f'{REF}!G{src}="Retenu"'
             valeurs = [
-                f'=IF({garde},{REF}!B{src},"")',
-                f'=IF({garde},{REF}!D{src},"")',
-                f'=IF({garde},{REF}!F{src},"")',
-                None,
+                f'=IF({garde},{REF}!B{src},"")',   # Nom Prénom
+                f'=IF({garde},{REF}!D{src},"")',   # Niveau (diplôme)
+                f'=IF({garde},{REF}!E{src},"")',   # Arme
+                f'=IF({garde},{REF}!F{src},"")',   # Tarif
+                None,                              # Signature
             ]
             for ci, v in enumerate(valeurs, start=1):
                 cell = ws.cell(row=row, column=ci, value=v)
@@ -561,9 +565,9 @@ def feuille_fiches_controle(wb, dates_ordonnees, plages_arbitres, titre_comp,
             ws.row_dimensions[row].height = 24
             row += 1
 
-        # Total des retenus
+        # Total des retenus (colonne Tarif = D)
         ws.cell(row=row, column=1, value="TOTAL").font = mk_font(bold=True, size=10)
-        cell_tot = ws.cell(row=row, column=3,
+        cell_tot = ws.cell(row=row, column=4,
                            value=f'=SUMIFS({REF}!F{r1}:F{r2},{REF}!G{r1}:G{r2},"Retenu")')
         cell_tot.font = mk_font(bold=True, size=10)
         cell_tot.alignment = mk_align(h="center")
@@ -580,10 +584,11 @@ def feuille_fiches_controle(wb, dates_ordonnees, plages_arbitres, titre_comp,
             ws.cell(row=row, column=2).alignment = mk_align(h="center")
             row += 1
 
-        ws.column_dimensions["A"].width = 34
-        ws.column_dimensions["B"].width = 12
+        ws.column_dimensions["A"].width = 30
+        ws.column_dimensions["B"].width = 10
         ws.column_dimensions["C"].width = 12
-        ws.column_dimensions["D"].width = 30
+        ws.column_dimensions["D"].width = 10
+        ws.column_dimensions["E"].width = 28
         ws.page_setup.orientation = "portrait"
         ws.sheet_properties.pageSetUpPr.fitToPage = True
         ws.page_setup.fitToWidth = 1
