@@ -11,7 +11,8 @@ from openpyxl import Workbook
 from openpyxl.drawing.image import Image as XLImage  # conservé pour compatibilité future
 
 from core.parser import construire_donnees, date_avec_jour
-from core.excel_commun import feuille_extranet, feuille_arbitres, feuille_recap_arbitres
+from core.excel_commun import (feuille_extranet, feuille_arbitres, feuille_recap_arbitres,
+                               feuille_fiches_controle)
 
 class CompetitionBase(ABC):
     """
@@ -88,6 +89,9 @@ class CompetitionBase(ABC):
         feuille_recap_arbitres(ws_recap, arbitres_all, dates_ordonnees,
                                titre_excel, plages, ws_arb_name="Arbitres",
                                responsables=_resp)
+
+        # Fiches de contrôle (émargement) par journée
+        feuille_fiches_controle(wb, dates_ordonnees, plages, titre_excel)
 
         # 1. Bilan Financier avec formules dynamiques
         ws_fin = wb.create_sheet("Bilan Financier")

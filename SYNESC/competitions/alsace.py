@@ -8,7 +8,8 @@ Gestion par arme (Fleuret / Épée / Sabre) avec feuilles séparées.
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 from core.parser import construire_donnees
-from core.excel_commun import feuille_extranet, feuille_arbitres, feuille_recap_arbitres
+from core.excel_commun import (feuille_extranet, feuille_arbitres, feuille_recap_arbitres,
+                               feuille_fiches_controle)
 from .grand_est import GrandEst
 
 ARMES = [("F", "Fleuret"), ("E", "Épée"), ("S", "Sabre")]
@@ -398,6 +399,9 @@ class Alsace(GrandEst):
         feuille_recap_arbitres(ws_recap, arbitres_all, dates_ordonnees,
                                titre_excel, plages, ws_arb_name="Arbitres",
                                responsables=_resp)
+
+        # Fiches de contrôle (émargement) par journée
+        feuille_fiches_controle(wb, dates_ordonnees, plages, titre_excel)
 
         # 1. Bilan Financier avec formules dynamiques liées aux vraies plages
         (groupes_indiv_bilan, _, _, _, _, _, _) = construire_donnees(
