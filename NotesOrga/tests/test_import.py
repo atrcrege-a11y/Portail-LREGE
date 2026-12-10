@@ -229,6 +229,7 @@ for nom in ("note.doc", "note.odt"):
 # echouer l'import : cloture coupee en fin de ligne, « Homme / Dame » au
 # singulier, programme relu dans un tableau, tarif commun a trois categories.
 CHALONS = [
+    "Cercle d’Escrime d’Exempleville · Épreuve régionale Grand Est 2027",
     "ÉPREUVE RÉGIONALE GRAND EST",
     "ÉPÉE · M15 À SENIOR · DAME & HOMME",
     "9 ET 10 JANVIER 2027",
@@ -241,6 +242,8 @@ CHALONS = [
     "Catégorie Épreuve Appel Scratch Début",
     "M17 Homme / Dame 8h 45 9h 00 9h 30",
     "Seniors Homme / Dame 10h 00 10h 30 11h 00",
+    "LIEU",
+    "Salle d’Armes du Cercle d’Escrime d’Exempleville",
     "Complexe sportif, 19 avenue du Stade, 51000 Châlons-en-Champagne",
     "Les engagements aux épreuves individuelles et par équipes sont effectués par les clubs sur l’extranet, au plus",
     "tard le mercredi 30 décembre 2026 à 23 h 59.",
@@ -248,6 +251,9 @@ CHALONS = [
     "Droits d’engagement :",
     "M15 : 10 € en individuel",
     "M17, M20 et Seniors : 15 €",
+    "CONTACT",
+    "Jean DUPONT · 06 00 00 00 01 · contact@club-exemple.fr",
+    "Cercle d’Escrime d’Exempleville · Épreuve régionale Grand Est 2027",
 ]
 ex_ch = {"source": "pdf", "texte": "\n".join(CHALONS), "lignes": list(CHALONS),
          # pdfplumber relit le programme du samedi comme un tableau, APRES le texte
@@ -276,6 +282,38 @@ ok(len(ep_ch) == 8 and jours[("M15", "H")] == "2027-01-09"
 tar = {e["categorie"]: e["tarif"] for e in ep_ch}
 ok(tar == {"M15": 10, "M17": 15, "M20": 15, "Seniors": 15},
    "Chalons : tarif multi-categories : %r" % tar)
+
+# (5) niveau d'engagement en formulation longue (« ...sont effectues par les
+#     clubs sur l'extranet ») -> club ; cas negatif : un verbe de paiement
+#     (« regles par les clubs ») ne vaut pas niveau d'engagement.
+ok(v_ch.get("niveau_engagement") == "club",
+   "Chalons : « effectues par les clubs » non lu : %r" % v_ch.get("niveau_engagement"))
+neg = I.detecter({"source": "pdf", "texte": "Les engagements seront réglés par les clubs au pointage.",
+                  "lignes": ["Les engagements seront réglés par les clubs au pointage."],
+                  "tableaux": []})
+ok("niveau_engagement" not in _valeurs(neg), "paiement lu comme niveau d'engagement")
+# (6) salle / adresse / club / responsable : proposes A VERIFIER (decoches)
+dch = {d["champ"]: d for d in res_ch["detections"]}
+ok(dch.get("lieu.salle", {}).get("valeur") == "Salle d’Armes du Cercle d’Escrime d’Exempleville",
+   "Chalons : salle %r" % dch.get("lieu.salle"))
+ok(dch.get("lieu.adresse", {}).get("valeur") == "Complexe sportif, 19 avenue du Stade",
+   "Chalons : adresse %r" % dch.get("lieu.adresse"))
+ok(dch.get("organisateur.club", {}).get("valeur") == "Cercle d’Escrime d’Exempleville",
+   "Chalons : club %r" % dch.get("organisateur.club"))
+ok(dch.get("organisateur.contact", {}).get("valeur") == "Jean DUPONT",
+   "Chalons : responsable %r" % dch.get("organisateur.contact"))
+ok(all(dch.get(c, {}).get("a_verifier") for c in ("lieu.salle", "lieu.adresse", "organisateur.club",
+                                      "organisateur.contact")),
+   "salle/adresse/club/responsable non marques a verifier")
+ok(not dch.get("date_debut", {}).get("a_verifier", True), "une date lue sans ambiguite est marquee a verifier")
+# cas negatifs : pas de nom devant le telephone, pas d'en-tete de club, pas de salle
+neg2 = I.detecter({"source": "pdf", "texte": "", "tableaux": [], "lignes": [
+    "Renseignements au 06 00 00 00 02",
+    "Les arbitres du club d'escrime local seront présents.",
+    "Accueil à partir de 9h."]})
+v2n = _valeurs(neg2)
+ok(not any(k in v2n for k in ("organisateur.contact", "organisateur.club", "lieu.salle")),
+   "detection inventee sur texte neutre : %r" % v2n)
 
 # --- 6. Route /api/importer ----------------------------------------------
 import app as A

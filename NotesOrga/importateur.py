@@ -320,9 +320,86 @@ def detecter_tarifs(extrait, epreuves):
 # --------------------------------------------------------------------------
 # Détection globale
 # --------------------------------------------------------------------------
-def _det(champ, libelle, valeur, extrait_src, note=""):
+def _det(champ, libelle, valeur, extrait_src, note="", a_verifier=False):
+    """`a_verifier` : lecture heuristique (salle, club, responsable...). La
+    detection est proposee DECOCHEE dans l'interface : jamais appliquee sans
+    un clic de l'utilisateur."""
     return {"champ": champ, "libelle": libelle, "valeur": valeur,
-            "extrait": (extrait_src or "")[:180], "note": note}
+            "extrait": (extrait_src or "")[:180], "note": note,
+            "a_verifier": bool(a_verifier)}
+
+
+A_VERIFIER = "À vérifier : lecture déduite de la mise en page."
+RE_CLUB = re.compile(
+    r"^(?:(?:cercle|club|societe|academie|association|amicale|union|salle d'armes)\b"
+    r".{0,40}\bescrime\b.*|escrime\s+club\b.*|.{0,30}\bescrime\s+club\b.*)$")
+RE_SALLE = re.compile(r"^(?:salle|gymnase|complexe|halle|palais des sports|dojo|"
+                      r"centre sportif|espace)\b")
+RE_NOM = re.compile(r"^(?:[A-ZÀ-Ö][a-zà-ÿ'\-]+|[A-ZÀ-Ö][A-ZÀ-Ö'\-]+)"
+                    r"(?:\s+(?:[A-ZÀ-Ö][a-zà-ÿ'\-]+|[A-ZÀ-Ö][A-ZÀ-Ö'\-]+)){1,3}$")
+
+
+def _segments(l):
+    """Une ligne d'en-tete/pied « Club X · Titre » -> ['Club X', 'Titre']."""
+    return [s.strip() for s in re.split(r"\s[·|•–—]\s|\s-\s", l) if s.strip()]
+
+
+def detecter_lieu_organisateur(lignes):
+    """Salle, adresse, club organisateur, responsable : propositions A VERIFIER.
+
+    - salle : ligne qui suit un intitule « LIEU », sinon premiere ligne qui
+      commence par Salle / Gymnase / Complexe... ;
+    - adresse : ce qui precede le code postal sur la ligne CP + ville ;
+    - club : segment d'en-tete ou de pied du type « Cercle d'Escrime de X »,
+      le plus frequent (les en-tetes se repetent de page en page) ;
+    - responsable : nom (2 a 4 mots capitalises) qui precede le telephone ou
+      le courriel sur la meme ligne.
+    """
+    det = []
+    salle = None
+    for i, l in enumerate(lignes):
+        if re.fullmatch(r"lieu\s*:?", _sans_accent(l).strip()) and i + 1 < len(lignes):
+            salle = (lignes[i + 1], lignes[i + 1])
+            break
+    if salle is None:
+        for l in lignes:
+            if RE_SALLE.match(_sans_accent(l)) and not RE_CP_VILLE.search(l):
+                salle = (l, l)
+                break
+    if salle:
+        det.append(_det("lieu.salle", "Salle", salle[0].strip(" ,;:"), salle[1],
+                        A_VERIFIER, True))
+
+    for l in lignes:
+        m = RE_CP_VILLE.search(l)
+        if m:
+            adr = l[:m.start()].strip(" ,;:-·")
+            if adr and re.search(r"\d", adr):
+                det.append(_det("lieu.adresse", "Adresse", adr, l, A_VERIFIER, True))
+            break
+
+    compte = {}
+    for l in lignes:
+        for seg in _segments(l):
+            if len(seg) <= 70 and RE_CLUB.match(_sans_accent(seg)) \
+                    and not _sans_accent(seg).startswith("salle d'armes"):
+                compte.setdefault(seg, [0, l])[0] += 1
+    if compte:
+        club, (n, src) = max(compte.items(), key=lambda kv: kv[1][0])
+        det.append(_det("organisateur.club", "Club organisateur", club, src,
+                        A_VERIFIER, True))
+
+    for l in lignes:
+        m = RE_TEL.search(l) or RE_MAIL.search(l)
+        if not m:
+            continue
+        avant = re.sub(r"^\s*(contact|responsable|renseignements)\s*:?\s*", "",
+                       l[:m.start()], flags=re.I).strip(" ,;:-·|•–—")
+        if RE_NOM.match(avant):
+            det.append(_det("organisateur.contact", "Responsable", avant, l,
+                            A_VERIFIER, True))
+            break
+    return det
 
 
 def detecter(extrait):
@@ -410,13 +487,28 @@ def detecter(extrait):
                             re.sub(r"[\s.\-]", " ", m.group(0)).strip(), l))
             break
 
+    det += detecter_lieu_organisateur(lignes)
+
     # --- Niveau d'engagement ---------------------------------------------
-    if re.search(r"inscription[s]? par la ligue|engagement[s]? par la ligue", texte_n):
+    # Formulations courtes (« engagements par le club ») ou longues : « Les
+    # engagements aux epreuves ... sont effectues par les clubs sur
+    # l'extranet » — verbe d'action dans la meme phrase, jamais un verbe de
+    # paiement (« regles par les clubs » parle d'argent, pas d'inscription).
+    def _niveau(qui):
+        court = r"(inscription|engagement)s?\s+par\s+%s" % qui
+        long_ = (r"(inscription|engagement)s?\b[^.;]{0,90}?\b(sont|seront|est|sera)\s+"
+                 r"(effectue|realise|fait|saisi|pris)e?s?\s+(en ligne\s+)?par\s+%s" % qui)
+        m = re.search(court, texte_n) or re.search(long_, texte_n)
+        return m
+    m_l = _niveau(r"la\s+ligue")
+    m_c = None if m_l else _niveau(r"(le|les)\s+clubs?")
+    if m_l:
         det.append(_det("niveau_engagement", "Inscription par", "ligue",
                         _extrait_autour(lignes, "par la ligue")))
-    elif re.search(r"inscription[s]? par le[s]? club|engagement[s]? par le[s]? club", texte_n):
+    elif m_c:
         det.append(_det("niveau_engagement", "Inscription par", "club",
-                        _extrait_autour(lignes, "par le club")))
+                        _extrait_autour(lignes, "par le club")
+                        or _extrait_autour(lignes, "par les clubs")))
 
     # --- Formule ----------------------------------------------------------
     if re.search(r"3e place|troisieme place", texte_n) and \
