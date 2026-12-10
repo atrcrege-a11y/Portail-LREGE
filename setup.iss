@@ -47,7 +47,7 @@ Source: "CalendrierLREGE\*"; DestDir: "{app}\CalendrierLREGE"; Flags: ignorevers
 Source: "SelecMaster\*"; DestDir: "{app}\SelecMaster"; Flags: ignoreversion recursesubdirs; Excludes: "*.pyc,__pycache__,.venv\*,*.pkl,sorties\*,upload\*,uploads\*,sessions\*,*.log"
 Source: "SuiviGE\*"; DestDir: "{app}\SuiviGE"; Flags: ignoreversion recursesubdirs; Excludes: "*.pyc,__pycache__,.venv\*,*.pkl,sorties\*,upload\*,uploads\*,sessions\*,*.log"
 Source: "SuiviMaster\*"; DestDir: "{app}\SuiviMaster"; Flags: ignoreversion recursesubdirs; Excludes: "*.pyc,__pycache__,.venv\*,*.pkl,sorties\*,upload\*,uploads\*,sessions\*,*.log"
-Source: "NotesOrga\*"; DestDir: "{app}\NotesOrga"; Flags: ignoreversion recursesubdirs; Excludes: "*.pyc,__pycache__,.venv\*,*.pkl,sorties\*,upload\*,uploads\*,sessions\*,*.log"
+Source: "NotesOrga\*"; DestDir: "{app}\NotesOrga"; Flags: ignoreversion recursesubdirs; Excludes: "*.pyc,__pycache__,.venv\*,*.pkl,sorties\*,upload\*,uploads\*,sessions\*,*.log,data\*,tests\notes_*_test.json"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\LANCER_PORTAIL.bat"; WorkingDir: "{app}"; IconFilename: "{app}\portail.ico"

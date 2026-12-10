@@ -37,3 +37,8 @@ publier_maj_log.txt
 
 # ── Donnees de session SYNESC (runtime, non partageables) ─
 SYNESC/sessions/
+
+# ── NotesOrga : notes enregistrees (runtime, jamais ecrasees) ─
+NotesOrga/data/
+NotesOrga/tests/notes_*_test.json
+NotesOrga_avant_*/

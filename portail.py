@@ -412,8 +412,8 @@ HTML_PORTAIL = """<!DOCTYPE html>
 </footer>
 <script>
 {% raw %}
-const TYPES = {selecge:"web",synesc:"web",escritools:"tkinter",calendrier:"web",selecmaster:"web",suivimaster:"web",suivige:"web"};
-const PORTS = {selecge:5001,synesc:5002,calendrier:5003,selecmaster:5004,suivimaster:5005,suivige:5006};
+const TYPES = {selecge:"web",synesc:"web",escritools:"tkinter",calendrier:"web",selecmaster:"web",suivimaster:"web",suivige:"web",notesorga:"web"};
+const PORTS = {selecge:5001,synesc:5002,calendrier:5003,selecmaster:5004,suivimaster:5005,suivige:5006,notesorga:5007};
 
 function btn(cls, oid, label, extra) {
   return `<button class="btn ${cls}" onclick="${extra||cls.replace('btn-','')}('${oid}')">${label}</button>`;
