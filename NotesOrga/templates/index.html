@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>NotesOrga LREGE</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bleu:#1F3864;--bleu2:#1F6391;--bleu3:#2E75B6;--or:#C9A84C;
+  --fond:#F0F3FA;--blanc:#fff;--gris:#E4E9F4;--gris2:#D0D8EE;
+  --txt:#2C3A5C;--txt2:#6B7A99;
+  --rouge:#842029;--rouge-bg:#F8D7DA;
+  --orange:#856404;--orange-bg:#FFF3CD;
+  --vert:#0a3622;--vert-bg:#D1E7DD;
+  --r:10px;--sh:0 2px 14px rgba(31,56,100,.10);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Syne',sans-serif;background:var(--fond);color:var(--txt);
+     display:flex;flex-direction:column;height:100vh;overflow:hidden;font-size:14px}
+.header{background:var(--bleu);color:#fff;padding:11px 18px;display:flex;align-items:center;
+        gap:16px;border-bottom:3px solid var(--or);flex-shrink:0}
+.header h1{font-size:1.1rem;font-weight:800;letter-spacing:-.3px;white-space:nowrap}
+.header h1 span{color:var(--or)}
+.header .src{font-family:'DM Mono',monospace;font-size:.68rem;color:#9DB8D9;flex:1}
+.btn{border:none;border-radius:7px;padding:7px 13px;font-family:'Syne',sans-serif;
+     font-weight:700;font-size:.78rem;cursor:pointer;transition:.12s}
+.btn-or{background:var(--or);color:#3a2f10}.btn-or:hover{filter:brightness(1.08)}
+.btn-cl{background:#ffffff22;color:#fff}.btn-cl:hover{background:#ffffff35}
+.btn-gh{background:var(--gris);color:var(--txt)}.btn-gh:hover{background:var(--gris2)}
+.btn-rg{background:var(--rouge-bg);color:var(--rouge)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.layout{display:flex;flex:1;overflow:hidden}
+
+/* SIDEBAR */
+.side{width:250px;flex-shrink:0;background:var(--blanc);border-right:1px solid var(--gris2);
+      display:flex;flex-direction:column;overflow:hidden}
+.side-h{padding:12px 12px 8px;border-bottom:1px solid var(--gris)}
+.side-l{flex:1;overflow-y:auto;padding:8px}
+.card{border:1px solid var(--gris2);border-radius:8px;padding:8px 10px;margin-bottom:7px;
+      cursor:pointer;border-left:4px solid var(--gris2)}
+.card:hover{background:var(--fond)}
+.card.sel{border-color:var(--bleu);background:#EAF0FB}
+.card.ko{border-left-color:#c0392b}.card.warn{border-left-color:#e0a800}
+.card.ok{border-left-color:#198754}
+.card .t{font-weight:700;font-size:.82rem;line-height:1.25}
+.card .m{font-family:'DM Mono',monospace;font-size:.66rem;color:var(--txt2);margin-top:3px}
+.vide{color:var(--txt2);font-size:.78rem;text-align:center;padding:24px 8px}
+
+/* MAIN */
+.main{flex:1;overflow-y:auto;padding:16px 20px}
+.sect{background:var(--blanc);border-radius:var(--r);box-shadow:var(--sh);
+      padding:14px 16px;margin-bottom:14px}
+.sect h2{font-size:.72rem;text-transform:uppercase;letter-spacing:1.2px;color:var(--txt2);
+         font-weight:800;margin-bottom:11px;display:flex;align-items:center;gap:7px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.f{display:flex;flex-direction:column;gap:3px}
+.f label{font-size:.68rem;font-weight:700;color:var(--txt2);text-transform:uppercase;
+         letter-spacing:.5px}
+input,select,textarea{font-family:'Syne',sans-serif;font-size:.82rem;color:var(--txt);
+  border:1px solid var(--gris2);border-radius:6px;padding:6px 8px;background:var(--blanc);width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--bleu3);outline-offset:-1px}
+textarea{resize:vertical;min-height:52px;font-size:.8rem}
+.hint{font-family:'DM Mono',monospace;font-size:.65rem;color:var(--txt2);margin-top:2px}
+.chk{display:flex;align-items:center;gap:6px;font-size:.78rem;font-weight:600}
+.chk input{width:auto}
+.mentions{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:5px}
+
+/* TABLE EPREUVES */
+table.ep{width:100%;border-collapse:collapse;font-size:.76rem}
+table.ep th{text-align:left;font-size:.62rem;text-transform:uppercase;letter-spacing:.6px;
+  color:var(--txt2);padding:3px 4px;font-weight:800;white-space:nowrap}
+table.ep td{padding:2px 3px;vertical-align:middle}
+table.ep input,table.ep select{padding:4px 5px;font-size:.76rem}
+table.ep{min-width:1040px}
+table.ep select{min-width:86px}
+.del{background:var(--rouge-bg);color:var(--rouge);border:none;border-radius:5px;
+     cursor:pointer;padding:4px 7px;font-weight:800}
+
+/* PANNEAU CONTROLE */
+.ctrl{width:330px;flex-shrink:0;background:var(--blanc);border-left:1px solid var(--gris2);
+      display:flex;flex-direction:column;overflow:hidden}
+.ctrl-h{padding:12px;border-bottom:1px solid var(--gris)}
+.verdict{border-radius:8px;padding:10px;text-align:center;font-weight:800;font-size:.85rem}
+.v-ok{background:var(--vert-bg);color:var(--vert)}
+.v-ko{background:var(--rouge-bg);color:var(--rouge)}
+.v-na{background:var(--gris);color:var(--txt2)}
+.compte{display:flex;gap:6px;margin-top:8px}
+.compte button{flex:1;text-align:center;border-radius:6px;padding:5px 2px;border:2px solid transparent;
+  font-family:'DM Mono',monospace;font-size:.66rem;cursor:pointer;transition:.12s;font-weight:500}
+.compte button:hover{filter:brightness(.96)}
+.compte button.off{opacity:.4}
+.compte button.on{border-color:currentColor;font-weight:700}
+.compte button:disabled{cursor:default;opacity:.35}
+.filtre-info{font-size:.68rem;color:var(--txt2);text-align:center;margin-top:6px;
+  font-family:'DM Mono',monospace}
+.filtre-info a{color:var(--bleu2);cursor:pointer;text-decoration:underline}
+.c-b{background:var(--rouge-bg);color:var(--rouge)}
+.c-a{background:var(--orange-bg);color:var(--orange)}
+.c-i{background:var(--gris);color:var(--txt2)}
+.ctrl-l{flex:1;overflow-y:auto;padding:10px}
+.ano{border-radius:7px;padding:8px 10px;margin-bottom:7px;font-size:.76rem;line-height:1.35}
+.ano.bloquant{background:var(--rouge-bg);border-left:4px solid #c0392b}
+.ano.avertissement{background:var(--orange-bg);border-left:4px solid #e0a800}
+.ano.info{background:var(--gris);border-left:4px solid var(--gris2)}
+.ano .code{font-family:'DM Mono',monospace;font-size:.62rem;opacity:.7;font-weight:500}
+.ano .ref{font-family:'DM Mono',monospace;font-size:.62rem;opacity:.65;margin-top:3px}
+.ctrl-f{padding:10px;border-top:1px solid var(--gris);display:flex;flex-wrap:wrap;gap:6px}
+.ctrl-f .btn{flex:1;min-width:92px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--bleu);
+  color:#fff;padding:9px 18px;border-radius:8px;font-size:.8rem;font-weight:700;
+  box-shadow:var(--sh);opacity:0;pointer-events:none;transition:opacity .25s;z-index:99}
+.toast.on{opacity:1}
+
+/* IMPORT */
+.ovl{position:fixed;inset:0;background:rgba(31,56,100,.45);display:none;z-index:50;
+     align-items:center;justify-content:center;padding:24px}
+.ovl.on{display:flex}
+.imp{background:var(--blanc);border-radius:var(--r);box-shadow:0 8px 40px rgba(31,56,100,.3);
+     width:min(1100px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.imp-h{background:var(--bleu);color:#fff;padding:11px 16px;display:flex;align-items:center;gap:12px}
+.imp-h b{font-size:.92rem}
+.imp-h .f{font-family:'DM Mono',monospace;font-size:.68rem;color:#9DB8D9;flex:1}
+.imp-b{flex:1;display:flex;overflow:hidden;min-height:320px}
+.imp-g{flex:1;overflow-y:auto;padding:12px;border-right:1px solid var(--gris2)}
+.imp-d{width:42%;overflow-y:auto;padding:12px;background:#FAFBFE}
+.imp-d pre{font-family:'DM Mono',monospace;font-size:.68rem;line-height:1.45;white-space:pre-wrap;
+           word-break:break-word;color:var(--txt2)}
+.imp-f{padding:10px 16px;border-top:1px solid var(--gris);display:flex;gap:8px;align-items:center}
+.dtc{display:flex;gap:8px;align-items:flex-start;padding:7px 8px;border-radius:7px;
+     border:1px solid var(--gris2);margin-bottom:6px}
+.dtc input{width:auto;margin-top:2px}
+.dtc .l{font-size:.78rem;font-weight:700}
+.dtc .v{font-family:'DM Mono',monospace;font-size:.72rem;color:var(--bleu2)}
+.dtc .x{font-size:.68rem;color:var(--txt2);font-style:italic;margin-top:3px;line-height:1.3}
+.dtc .n{font-size:.68rem;color:var(--orange);margin-top:3px}
+.imp-t{font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:1.1px;
+       color:var(--txt2);margin:12px 0 7px}
+.imp-t:first-child{margin-top:0}
+.alerte{background:var(--orange-bg);color:var(--orange);border-radius:7px;padding:8px 10px;
+        font-size:.74rem;line-height:1.35;margin-bottom:7px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Notes<span>Orga</span> LREGE</h1>
+  <div class="src" id="src"></div>
+  <button class="btn btn-or" onclick="nouvelle()">+ Nouvelle note</button>
+  <button class="btn btn-cl" onclick="document.getElementById('fic').click()">Importer PDF / DOCX / JSON</button>
+  <input type="file" id="fic" accept=".pdf,.docx,.json" style="display:none" onchange="importer(this)">
+  <button class="btn btn-cl" onclick="window.open('/api/formulaire-club','_blank')" title="Télécharger le formulaire autonome à diffuser aux clubs">Formulaire club</button>
+  <button class="btn btn-cl" onclick="enregistrer()" id="btnSave" disabled>Enregistrer</button>
+</div>
+
+<div class="layout">
+
+  <div class="side">
+    <div class="side-h">
+      <div style="font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:1.1px;color:var(--txt2)">Notes enregistrées</div>
+    </div>
+    <div class="side-l" id="liste"><div class="vide">Aucune note</div></div>
+  </div>
+
+  <div class="main" id="main" style="display:none">
+
+    <div class="sect">
+      <h2>1 · La compétition</h2>
+      <div class="grid">
+        <div class="f" style="grid-column:1/-1"><label>Intitulé</label>
+          <input id="intitule" placeholder="Épreuve Régionale n°2 M15 Épée"></div>
+        <div class="f"><label>Type d'épreuve</label><select id="type_epreuve"><option value="">— à choisir —</option></select>
+          <div class="hint" id="hintType"></div></div>
+        <div class="f"><label>Inscription annoncée par</label>
+          <select id="niveau_engagement">
+            <option value="">— non précisé —</option>
+            <option value="club">Le club</option>
+            <option value="ligue">La Ligue Régionale</option>
+          </select></div>
+        <div class="f"><label>Date de début</label><input type="date" id="date_debut">
+          <div class="hint" id="hintJour"></div></div>
+        <div class="f"><label>Date de fin</label><input type="date" id="date_fin"></div>
+      </div>
+      <div class="grid" style="margin-top:10px">
+        <div class="chk"><input type="checkbox" id="championnat_regional"><label style="text-transform:none;font-size:.76rem">Championnat régional (pas d'appel avant 9h)</label></div>
+        <div class="chk"><input type="checkbox" id="categorie_unique"><label style="text-transform:none;font-size:.76rem">Catégorie unique sur une journée</label></div>
+      </div>
+    </div>
+
+    <div class="sect">
+      <h2>2 · Lieu et organisateur</h2>
+      <div class="grid">
+        <div class="f"><label>Salle</label><input id="lieu.salle"></div>
+        <div class="f"><label>Adresse</label><input id="lieu.adresse"></div>
+        <div class="f"><label>Code postal</label><input id="lieu.cp"></div>
+        <div class="f"><label>Ville</label><input id="lieu.ville"></div>
+        <div class="f" style="grid-column:1/-1"><label>Accès / stationnement</label><input id="lieu.acces"></div>
+        <div class="f"><label>Club organisateur</label><input id="organisateur.club"></div>
+        <div class="f"><label>Responsable</label><input id="organisateur.contact"></div>
+        <div class="f"><label>Téléphone</label><input id="organisateur.tel"></div>
+        <div class="f"><label>Courriel</label><input id="organisateur.email"></div>
+      </div>
+    </div>
+
+    <div class="sect">
+      <h2>3 · Épreuves, horaires et tarifs
+        <button class="btn btn-gh" style="margin-left:auto" onclick="ajouterEpreuve()">+ Épreuve</button>
+        <button class="btn btn-gh" onclick="appliquerPlanchers()">Appliquer les horaires planchers</button>
+      </h2>
+      <div style="overflow-x:auto">
+      <table class="ep"><thead><tr>
+        <th>Jour</th><th>Catégorie</th><th>Arme</th><th>Genre</th><th>Type</th>
+        <th>Appel</th><th>Scratch</th><th>Début</th><th>Tarif</th><th>Hors délai</th>
+        <th>Effectif prévu</th><th></th>
+      </tr></thead><tbody id="tbEp"></tbody></table>
+      </div>
+      <div class="hint">Le tarif est pré-rempli depuis le barème du règlement à chaque changement de catégorie ou de type.</div>
+    </div>
+
+    <div class="sect">
+      <h2>4 · Engagements</h2>
+      <div class="grid">
+        <div class="f"><label>Clôture annoncée</label><input type="date" id="cloture_annoncee">
+          <div class="hint" id="hintCloture"></div></div>
+        <div class="f"><label>Extranet retardataires annoncé</label><input type="date" id="extranet_annonce">
+          <div class="hint" id="hintExt"></div></div>
+        <div class="f"><label>Limite hors délai annoncée</label><input type="date" id="hors_delai_annonce">
+          <div class="hint" id="hintHD"></div></div>
+        <div class="f" style="grid-column:1/-1"><label>Modalités de règlement</label>
+          <input id="modalites_paiement" placeholder="Virement au club organisateur, HelloAsso pour le hors délai…"></div>
+      </div>
+      <button class="btn btn-gh" style="margin-top:9px" onclick="remplirDates()">Calculer les dates réglementaires</button>
+    </div>
+
+    <div class="sect">
+      <h2>5 · Formule et arbitrage</h2>
+      <div class="grid">
+        <div class="f"><label>Nombre d'équipes engagées</label>
+          <input type="number" min="0" id="nb_equipes_engagees"></div>
+        <div class="f"><label>Équipes le même jour que l'individuel</label>
+          <select id="equipes_meme_jour"><option value="1">Oui</option><option value="0">Non</option></select></div>
+        <div class="f" style="grid-column:1/-1"><label>Formule par équipes annoncée</label>
+          <input id="formule_equipes"><div class="hint" id="hintFormule"></div></div>
+      </div>
+      <div class="grid" style="margin-top:10px">
+        <div class="chk"><input type="checkbox" id="match_3e_place_individuel"><label style="text-transform:none;font-size:.76rem">La note prévoit un match pour la 3e place en individuel</label></div>
+        <div class="chk"><input type="checkbox" id="afficher_bareme_arbitres"><label style="text-transform:none;font-size:.76rem">Faire figurer le barème des indemnités d'arbitrage</label></div>
+      </div>
+    </div>
+
+    <div class="sect">
+      <h2>6 · Mentions présentes dans la note</h2>
+      <div class="mentions" id="mentions"></div>
+      <div class="hint" style="margin-top:8px">Ces cases pilotent le contenu de la note générée : une mention décochée n'est pas écrite dans la note, et reste signalée « à vérifier » au contrôle.</div>
+    </div>
+
+    <div class="sect">
+      <h2>7 · Logos
+        <button class="btn btn-gh" style="margin-left:auto" onclick="$('lg_club').click()">Logo du club</button>
+        <button class="btn btn-gh" onclick="$('lg_part').click()">+ Partenaires</button>
+      </h2>
+      <input type="file" id="lg_club" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="ajouterLogo(this,'club')">
+      <input type="file" id="lg_part" accept="image/png,image/jpeg,image/webp" multiple style="display:none" onchange="ajouterLogo(this,'partenaires')">
+      <div class="grid" style="margin-bottom:10px">
+        <div class="f"><label>Titre du bandeau partenaires</label>
+          <input id="partenaires_titre" placeholder="Avec le soutien de"></div>
+      </div>
+      <div id="vign" style="display:flex;flex-wrap:wrap;gap:9px"></div>
+    </div>
+
+    <div class="sect">
+      <h2>8 · Textes libres</h2>
+      <div class="grid">
+        <div class="f"><label>Directoire technique</label><textarea id="directoire_technique"></textarea></div>
+        <div class="f"><label>Contrôle du matériel</label><textarea id="controle_materiel"></textarea></div>
+        <div class="f"><label>Restauration</label><textarea id="restauration"></textarea></div>
+        <div class="f"><label>Récompenses</label><textarea id="recompenses"></textarea></div>
+        <div class="f"><label>Hébergement</label><textarea id="hebergement"></textarea></div>
+        <div class="f"><label>Résultats</label><textarea id="resultats"></textarea></div>
+        <div class="f"><label>Où et comment s'engager</label><textarea id="lien_engagement"></textarea></div>
+        <div class="f"><label>Remboursement (force majeure)</label><textarea id="remboursement"></textarea></div>
+        <div class="f"><label>Épreuves et tenues</label><textarea id="tenue_epreuves"></textarea></div>
+        <div class="f"><label>Sécurité</label><textarea id="securite"></textarea></div>
+        <div class="f" style="grid-column:1/-1"><label>Informations diverses</label><textarea id="infos_diverses"></textarea></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main" id="accueil">
+    <div class="sect" style="max-width:620px;margin:40px auto;text-align:center">
+      <h2 style="justify-content:center">Contrôle des notes d'organisation</h2>
+      <p style="font-size:.85rem;line-height:1.5;color:var(--txt2)">
+        Saisissez les paramètres d'une compétition : horaires planchers, droits d'engagement,
+        délais de clôture, niveau d'inscription, formule et arbitrage sont confrontés au
+        règlement LREGE en direct. Une fois les blocages levés, la note d'organisation
+        conforme est générée en PDF, HTML ou Markdown.
+      </p>
+      <button class="btn btn-or" style="margin-top:14px" onclick="nouvelle()">Créer une note</button>
+    </div>
+  </div>
+
+  <div class="ctrl">
+    <div class="ctrl-h">
+      <div class="verdict v-na" id="verdict">Aucune note ouverte</div>
+      <div class="compte">
+        <button class="c-b" id="fB" onclick="filtrer('bloquant')" title="N'afficher que les écarts au règlement"><b id="nB">0</b> <span id="lB">écarts</span></button>
+        <button class="c-a" id="fA" onclick="filtrer('avertissement')" title="N'afficher que les points à vérifier"><b id="nA">0</b> à vérifier</button>
+        <button class="c-i" id="fI" onclick="filtrer('info')" title="N'afficher que les informations"><b id="nI">0</b> <span id="lI">infos</span></button>
+      </div>
+      <div class="filtre-info" id="filtreInfo"></div>
+    </div>
+    <div class="ctrl-l" id="anos"></div>
+    <div class="ctrl-f">
+      <button class="btn btn-gh" onclick="apercu()" id="bAp" disabled>Aperçu</button>
+      <button class="btn btn-gh" onclick="exporter('pdf')" id="bPdf" disabled>PDF</button>
+      <button class="btn btn-gh" onclick="exporter('md')" id="bMd" disabled>Markdown</button>
+      <button class="btn btn-rg" onclick="supprimer()" id="bDel" disabled>Supprimer</button>
+    </div>
+  </div>
+</div>
+
+<div class="ovl" id="ovl">
+  <div class="imp">
+    <div class="imp-h">
+      <b>Import assisté</b>
+      <div class="f" id="impFic"></div>
+      <button class="btn btn-cl" onclick="fermerImport()">Fermer</button>
+    </div>
+    <div class="imp-b">
+      <div class="imp-g" id="impG"></div>
+      <div class="imp-d">
+        <div class="imp-t">Texte extrait du document</div>
+        <pre id="impTexte"></pre>
+      </div>
+    </div>
+    <div class="imp-f">
+      <div style="flex:1;font-size:.72rem;color:var(--txt2)">
+        Seuls les champs lisibles sans ambiguïté sont proposés. Ce qui n'apparaît pas
+        ici est absent du document et restera vide — le contrôle le signalera.
+      </div>
+      <button class="btn btn-gh" onclick="toutCocher(true)">Tout cocher</button>
+      <button class="btn btn-gh" onclick="toutCocher(false)">Tout décocher</button>
+      <button class="btn btn-or" onclick="appliquerImport()">Appliquer</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var REF = null, NOTE = null, TIMER = null;
+var ARMES = {E:"Épée", F:"Fleuret", S:"Sabre"};
+
+function $(id){ return document.getElementById(id); }
+function toast(t){ var e=$("toast"); e.textContent=t; e.classList.add("on");
+  setTimeout(function(){ e.classList.remove("on"); }, 2000); }
+
+function get(obj, chemin){
+  var p = chemin.split("."), v = obj;
+  for (var i=0;i<p.length;i++){ if(v==null) return ""; v = v[p[i]]; }
+  return v==null ? "" : v;
+}
+function set(obj, chemin, val){
+  var p = chemin.split("."), o = obj;
+  for (var i=0;i<p.length-1;i++){ if(o[p[i]]==null) o[p[i]]={}; o=o[p[i]]; }
+  o[p[p.length-1]] = val;
+}
+
+var CHAMPS_TXT = ["intitule","type_epreuve","niveau_engagement","date_debut","date_fin",
+  "cloture_annoncee","extranet_annonce","hors_delai_annonce","modalites_paiement","formule_equipes",
+  "directoire_technique","controle_materiel","restauration","recompenses","infos_diverses",
+  "hebergement","resultats","lien_engagement","remboursement","tenue_epreuves","securite",
+  "partenaires_titre",
+  "lieu.salle","lieu.adresse","lieu.cp","lieu.ville","lieu.acces",
+  "organisateur.club","organisateur.contact","organisateur.tel","organisateur.email"];
+var CHAMPS_CHK = ["championnat_regional","categorie_unique","match_3e_place_individuel",
+  "afficher_bareme_arbitres"];
+
+function init(){
+  fetch("/api/referentiel").then(function(r){return r.json();}).then(function(ref){
+    REF = ref;
+    $("src").textContent = "Saison " + ref.saison + " — " + ref.source;
+    var s = $("type_epreuve");
+    ref.types.forEach(function(t){
+      var o = document.createElement("option");
+      o.value = t.cle; o.textContent = t.libelle + "  (" + (t.niveau==="club"?"club":"Ligue") + ")";
+      s.appendChild(o);
+    });
+    var m = $("mentions");
+    ref.mentions.forEach(function(x){
+      var d = document.createElement("div");
+      d.className = "chk";
+      d.innerHTML = '<input type="checkbox" id="mention_'+x.cle+'"><label style="text-transform:none;font-size:.76rem">'+x.libelle+'</label>';
+      m.appendChild(d);
+      d.querySelector("input").addEventListener("change", lire);
+    });
+    CHAMPS_TXT.concat(CHAMPS_CHK).forEach(function(c){
+      var e = $(c); if(e) e.addEventListener("change", lire);
+    });
+    ["nb_equipes_engagees","equipes_meme_jour"].forEach(function(c){
+      $(c).addEventListener("change", lire);
+    });
+    $("date_debut").addEventListener("change", function(){ remplirDates(); });
+    charger();
+  });
+}
+
+function charger(){
+  fetch("/api/notes").then(function(r){return r.json();}).then(function(l){
+    var d = $("liste");
+    if(!l.length){ d.innerHTML = '<div class="vide">Aucune note</div>'; return; }
+    d.innerHTML = "";
+    l.forEach(function(n){
+      var cls = n.synthese.bloquants ? "ko" : (n.synthese.avertissements ? "warn" : "ok");
+      var sel = (NOTE && NOTE.id === n.id) ? " sel" : "";
+      var c = document.createElement("div");
+      c.className = "card " + cls + sel;
+      c.innerHTML = '<div class="t">'+(n.intitule||"(sans intitulé)")+'</div>'+
+        '<div class="m">'+(n.date_debut||"—")+' · '+n.synthese.bloquants+' écart'+
+        (n.synthese.bloquants>1?"s":"")+' · '+n.synthese.avertissements+' à vérifier</div>';
+      c.onclick = function(){ ouvrir(n.id); };
+      d.appendChild(c);
+    });
+  });
+}
+
+function nouvelle(){
+  NOTE = JSON.parse(JSON.stringify(REF.note_vide));
+  NOTE.id = null;
+  afficher(); controler();
+}
+
+function ouvrir(id){
+  fetch("/api/notes/"+id).then(function(r){return r.json();}).then(function(n){
+    NOTE = n; afficher(); controler(); charger();
+  });
+}
+
+function afficher(){
+  $("accueil").style.display = "none";
+  $("main").style.display = "block";
+  $("btnSave").disabled = false;
+  ["bAp","bPdf","bMd","bDel"].forEach(function(b){ $(b).disabled = !NOTE.id; });
+  $("bAp").disabled = false;
+  CHAMPS_TXT.forEach(function(c){ var e=$(c); if(e) e.value = get(NOTE,c); });
+  CHAMPS_CHK.forEach(function(c){ $(c).checked = !!NOTE[c]; });
+  $("nb_equipes_engagees").value = NOTE.nb_equipes_engagees || "";
+  $("equipes_meme_jour").value = NOTE.equipes_meme_jour ? "1" : "0";
+  REF.mentions.forEach(function(x){
+    var e = $("mention_"+x.cle); if(e) e.checked = !!(NOTE.mentions||{})[x.cle];
+  });
+  dessinerEpreuves();
+  dessinerLogos();
+  majHints();
+}
+
+function poidsKo(u){ return Math.round((u.length * 3 / 4) / 1024); }
+
+function dessinerLogos(){
+  var d = $("vign"); if(!d) return;
+  d.innerHTML = "";
+  var lg = (NOTE && NOTE.logos) || {club:null, partenaires:[]};
+  function carte(u, titre, i){
+    var e = document.createElement("div");
+    e.style.cssText = "border:1px solid var(--gris2);border-radius:8px;padding:7px;width:132px;text-align:center";
+    e.innerHTML = '<img src="'+u+'" style="max-width:100%;max-height:52px;object-fit:contain;display:block;margin:0 auto 5px">'+
+      '<div style="font-size:.64rem;color:var(--txt2);margin-bottom:4px">'+titre+' · '+poidsKo(u)+' Ko</div>'+
+      '<button class="del" onclick="retirerLogo('+i+')">Retirer</button>';
+    d.appendChild(e);
+  }
+  if(lg.club) carte(lg.club, "Club", -1);
+  (lg.partenaires||[]).forEach(function(u,i){ carte(u, "Partenaire "+(i+1), i); });
+  if(!lg.club && !(lg.partenaires||[]).length)
+    d.innerHTML = '<div class="hint">Aucun logo. Ceux transmis par le club arrivent avec son fichier.</div>';
+}
+
+function retirerLogo(i){
+  if(i === -1) NOTE.logos.club = null; else NOTE.logos.partenaires.splice(i,1);
+  dessinerLogos(); controler();
+}
+
+function ajouterLogo(input, cible){
+  var fs = Array.prototype.slice.call(input.files||[]);
+  if(!fs.length) return;
+  var hmax = cible === "club" ? 200 : 120;
+  Promise.all(fs.map(function(f){
+    return new Promise(function(res){
+      var fr = new FileReader();
+      fr.onload = function(){
+        var img = new Image();
+        img.onload = function(){
+          var k = Math.min(1, hmax / (img.height||hmax));
+          var cv = document.createElement("canvas");
+          cv.width = Math.max(1,Math.round(img.width*k)); cv.height = Math.max(1,Math.round(img.height*k));
+          var cx = cv.getContext("2d"); var png = /png|webp/i.test(f.type);
+          if(!png){ cx.fillStyle="#fff"; cx.fillRect(0,0,cv.width,cv.height); }
+          cx.drawImage(img,0,0,cv.width,cv.height);
+          res(cv.toDataURL(png?"image/png":"image/jpeg",0.85));
+        };
+        img.onerror = function(){ res(null); };
+        img.src = fr.result;
+      };
+      fr.onerror = function(){ res(null); };
+      fr.readAsDataURL(f);
+    });
+  })).then(function(r){
+    var ok = r.filter(Boolean);
+    NOTE.logos = NOTE.logos || {club:null, partenaires:[]};
+    if(cible === "club"){ if(ok[0]) NOTE.logos.club = ok[0]; }
+    else ok.forEach(function(u){ if(NOTE.logos.partenaires.length < 8) NOTE.logos.partenaires.push(u); });
+    input.value = "";
+    dessinerLogos(); controler();
+    if(!ok.length) toast("Aucune image lisible (PNG, JPEG ou WebP attendus)");
+  });
+}
+
+function dessinerEpreuves(){
+  var tb = $("tbEp"); tb.innerHTML = "";
+  (NOTE.epreuves||[]).forEach(function(e, i){
+    var tr = document.createElement("tr");
+    tr.innerHTML =
+      '<td><input type="date" data-i="'+i+'" data-k="jour" value="'+(e.jour||"")+'"></td>'+
+      '<td>'+sel(i,"categorie",REF.categories,e.categorie)+'</td>'+
+      '<td>'+sel(i,"arme",["E","F","S"],e.arme,ARMES)+'</td>'+
+      '<td>'+sel(i,"genre",["H","D","M"],e.genre,{H:"H",D:"D",M:"Mixte"})+'</td>'+
+      '<td>'+sel(i,"type",["I","E"],e.type,{I:"Indiv.",E:"Équipes"})+'</td>'+
+      '<td><input type="time" data-i="'+i+'" data-k="appel" value="'+(e.appel||"")+'"></td>'+
+      '<td><input type="time" data-i="'+i+'" data-k="scratch" value="'+(e.scratch||"")+'"></td>'+
+      '<td><input type="time" data-i="'+i+'" data-k="debut" value="'+(e.debut||"")+'"></td>'+
+      '<td><input type="number" style="width:62px" data-i="'+i+'" data-k="tarif" value="'+(e.tarif==null?"":e.tarif)+'"></td>'+
+      '<td><input type="number" style="width:62px" data-i="'+i+'" data-k="tarif_hors_delai" value="'+(e.tarif_hors_delai==null?"":e.tarif_hors_delai)+'"></td>'+
+      '<td><input type="number" style="width:62px" data-i="'+i+'" data-k="effectif_prevu" value="'+(e.effectif_prevu==null?"":e.effectif_prevu)+'"></td>'+
+      '<td><button class="del" onclick="suppEpreuve('+i+')">×</button></td>';
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll("input,select").forEach(function(el){
+    el.addEventListener("change", function(){
+      var i = +el.dataset.i, k = el.dataset.k, v = el.value;
+      if(["tarif","tarif_hors_delai","effectif_prevu"].indexOf(k) >= 0)
+        v = (v === "" ? null : +v);
+      NOTE.epreuves[i][k] = v;
+      if(k === "categorie" || k === "type") tarifAuto(i);
+      dessinerEpreuves(); controler();
+    });
+  });
+}
+
+function sel(i,k,vals,cur,libs){
+  var h = '<select data-i="'+i+'" data-k="'+k+'">';
+  vals.forEach(function(v){
+    h += '<option value="'+v+'"'+(v===cur?' selected':'')+'>'+((libs&&libs[v])||v)+'</option>';
+  });
+  return h + '</select>';
+}
+
+function tarifAuto(i){
+  var e = NOTE.epreuves[i];
+  var mode = e.type === "E" ? "equipes" : "individuel";
+  var b = REF.tarifs[e.categorie], h = REF.tarifs_hors_delai[e.categorie];
+  if(b) e.tarif = b[mode];
+  e.tarif_hors_delai = h ? h[mode] : null;
+}
+
+function ajouterEpreuve(){
+  NOTE.epreuves = NOTE.epreuves || [];
+  var e = {jour: NOTE.date_debut||"", categorie:"M15", arme:"E", genre:"H", type:"I",
+           appel:"", scratch:"", debut:"", tarif:null, tarif_hors_delai:null,
+           effectif_prevu:null};
+  NOTE.epreuves.push(e);
+  tarifAuto(NOTE.epreuves.length-1);
+  dessinerEpreuves(); controler();
+}
+function suppEpreuve(i){ NOTE.epreuves.splice(i,1); dessinerEpreuves(); controler(); }
+
+function appliquerPlanchers(){
+  if(!NOTE.epreuves || !NOTE.epreuves.length){ toast("Aucune épreuve"); return; }
+  var jours = {};
+  NOTE.epreuves.forEach(function(e){ (jours[e.jour||NOTE.date_debut] = jours[e.jour||NOTE.date_debut]||[]).push(e); });
+  Object.keys(jours).forEach(function(j){
+    var eps = jours[j];
+    var d = j ? new Date(j+"T12:00:00") : null;
+    var samedi = d && d.getDay() === 6;
+    var equipes = eps.some(function(e){ return e.type === "E"; });
+    var cle = equipes ? "equipes" : (samedi ? "samedi_sans_eq" : "sans_equipes");
+    var premiere = eps[0];
+    if(premiere && premiere.arme === "S") cle = "sabre";
+    var p = REF.planchers[cle];
+    var appel = p.appel;
+    if(NOTE.championnat_regional && appel < "09:00") appel = "09:00";
+    eps.forEach(function(e){
+      if(!e.appel){ e.appel = appel; e.scratch = p.scratch; e.debut = p.debut; }
+    });
+    if(premiere){ premiere.appel = appel; premiere.scratch = p.scratch; premiere.debut = p.debut; }
+  });
+  dessinerEpreuves(); controler();
+  toast("Horaires planchers appliqués à la première épreuve de chaque journée");
+}
+
+function remplirDates(){
+  var d = $("date_debut").value;
+  if(!d) return;
+  NOTE.date_debut = d;
+  if(!NOTE.date_fin) { NOTE.date_fin = d; $("date_fin").value = d; }
+  fetch("/api/dates?date_debut="+d).then(function(r){return r.json();}).then(function(x){
+    if(x.erreur) return;
+    if(x.applicable && x.cloture){
+      NOTE.cloture_annoncee = x.cloture; $("cloture_annoncee").value = x.cloture;
+    }
+    NOTE.extranet_annonce = x.extranet; $("extranet_annonce").value = x.extranet;
+    NOTE.hors_delai_annonce = x.hors_delai; $("hors_delai_annonce").value = x.hors_delai;
+    majHints(x);
+    controler();
+  });
+}
+
+function majHints(dates){
+  var t = REF.types.filter(function(x){ return x.cle === NOTE.type_epreuve; })[0];
+  $("hintType").textContent = t ? ("Règlement : inscription par " +
+    (t.niveau === "club" ? "le club" : "la Ligue Régionale")) : "";
+  if(dates){
+    $("hintJour").textContent = "Début un " + dates.jour_debut +
+      (dates.applicable ? "" : " — délai de clôture non prévu au règlement");
+    $("hintCloture").textContent = dates.cloture ? ("Règlement : " + dates.cloture + " 23h59") : "";
+    $("hintHD").textContent = dates.hors_delai ? ("Règlement : " + dates.hors_delai + " 23h59") : "";
+    $("hintExt").textContent = dates.extranet ? ("Règlement : lundi " + dates.extranet + " 23h59") : "";
+  }
+}
+
+function lire(){
+  if(!NOTE) return;
+  CHAMPS_TXT.forEach(function(c){ var e=$(c); if(e) set(NOTE,c,e.value); });
+  CHAMPS_CHK.forEach(function(c){ NOTE[c] = $(c).checked; });
+  var nb = $("nb_equipes_engagees").value;
+  NOTE.nb_equipes_engagees = nb === "" ? null : +nb;
+  NOTE.equipes_meme_jour = $("equipes_meme_jour").value === "1";
+  NOTE.mentions = NOTE.mentions || {};
+  REF.mentions.forEach(function(x){
+    var e = $("mention_"+x.cle); if(e) NOTE.mentions[x.cle] = e.checked;
+  });
+  majHints();
+  controler();
+}
+
+function controler(){
+  if(!NOTE) return;
+  clearTimeout(TIMER);
+  TIMER = setTimeout(function(){
+    fetch("/api/controler", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(NOTE)}).then(function(r){return r.json();}).then(function(x){
+      var s = x.synthese;
+      var v = $("verdict");
+      if(s.bloquants){ v.className = "verdict v-ko";
+        v.textContent = s.bloquants + " écart" + (s.bloquants>1?"s":"") + " au règlement"; }
+      else { v.className = "verdict v-ok"; v.textContent = "Conforme au règlement"; }
+      $("nB").textContent = s.bloquants; $("nA").textContent = s.avertissements;
+      $("nI").textContent = s.infos;
+      ANOS = x.anomalies;
+      if(FILTRE && !ANOS.some(function(a){ return a.niveau === FILTRE; })) FILTRE = "";
+      dessinerAnos();
+    });
+  }, 300);
+}
+
+function enregistrer(){
+  lire();
+  var url = NOTE.id ? "/api/notes/"+NOTE.id : "/api/notes";
+  fetch(url, {method: NOTE.id ? "PUT" : "POST",
+    headers:{"Content-Type":"application/json"}, body: JSON.stringify(NOTE)})
+    .then(function(r){return r.json();}).then(function(n){
+      NOTE = n; toast("Note enregistrée");
+      ["bAp","bPdf","bMd","bDel"].forEach(function(b){ $(b).disabled = false; });
+      charger();
+    });
+}
+
+function supprimer(){
+  if(!NOTE || !NOTE.id) return;
+  fetch("/api/notes/"+NOTE.id, {method:"DELETE"}).then(function(){
+    NOTE = null; $("main").style.display="none"; $("accueil").style.display="block";
+    $("verdict").className="verdict v-na"; $("verdict").textContent="Aucune note ouverte";
+    ANOS=[]; FILTRE=""; dessinerAnos();
+    $("nB").textContent=$("nA").textContent=$("nI").textContent=0;
+    ["bAp","bPdf","bMd","bDel"].forEach(function(b){ $(b).disabled=true; });
+    $("btnSave").disabled = true;
+    charger(); toast("Note supprimée");
+  });
+}
+
+function apercu(){
+  lire();
+  var f = document.createElement("form");
+  f.method = "POST"; f.action = "/api/apercu"; f.target = "_blank";
+  var champ = document.createElement("input");
+  champ.type = "hidden"; champ.name = "_"; f.appendChild(champ);
+  // POST JSON impossible via form : on passe par fetch + blob
+  fetch("/api/apercu", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify(NOTE)}).then(function(r){return r.text();}).then(function(html){
+      var w = window.open("", "_blank");
+      w.document.write(html); w.document.close();
+    });
+}
+
+function exporter(fmt){
+  if(!NOTE || !NOTE.id){ toast("Enregistrez la note d'abord"); return; }
+  window.open("/api/export/"+fmt+"/"+NOTE.id, "_blank");
+}
+
+// ----- IMPORT ASSISTE ----------------------------------------------------
+var IMP = null;
+var ANOS = [], FILTRE = "";
+
+function libNiveau(n){
+  return (REF && REF.libelles_niveau && REF.libelles_niveau[n]) || n;
+}
+
+function filtrer(niveau){
+  FILTRE = (FILTRE === niveau) ? "" : niveau;
+  dessinerAnos();
+}
+
+function dessinerAnos(){
+  var d = $("anos"); d.innerHTML = "";
+  var liste = FILTRE ? ANOS.filter(function(a){ return a.niveau === FILTRE; }) : ANOS;
+  var libelles = (REF && REF.libelles_niveau_pluriel) ||
+    {bloquant:"écarts au règlement", avertissement:"à vérifier", info:"informations"};
+
+  var nB = ANOS.filter(function(a){ return a.niveau === "bloquant"; }).length;
+  var nI = ANOS.filter(function(a){ return a.niveau === "info"; }).length;
+  $("lB").textContent = nB > 1 ? "écarts" : "écart";
+  $("lI").textContent = nI > 1 ? "infos" : "info";
+
+  [["fB","bloquant"],["fA","avertissement"],["fI","info"]].forEach(function(x){
+    var b = $(x[0]);
+    var n = ANOS.filter(function(a){ return a.niveau === x[1]; }).length;
+    b.disabled = (n === 0);
+    b.className = x[0]==="fB" ? "c-b" : (x[0]==="fA" ? "c-a" : "c-i");
+    if(FILTRE === x[1]) b.className += " on";
+    else if(FILTRE) b.className += " off";
+  });
+
+  $("filtreInfo").innerHTML = FILTRE
+    ? ('Filtre : ' + libelles[FILTRE] + ' — <a onclick="filtrer(\'' + FILTRE + '\')">tout afficher</a>')
+    : "";
+
+  if(!liste.length){
+    d.innerHTML = '<div class="vide">' +
+      (ANOS.length ? "Aucune ligne de ce type" : "Rien à signaler") + '</div>';
+    return;
+  }
+  liste.forEach(function(a){
+    var e = document.createElement("div");
+    e.className = "ano " + a.niveau;
+    e.innerHTML = '<div class="code">'+a.code+' · '+libNiveau(a.niveau)+'</div>'+
+      '<div>'+a.message+'</div>'+
+      (a.reference ? '<div class="ref">'+a.reference+'</div>' : '');
+    d.appendChild(e);
+  });
+}
+
+function importer(input){
+  var f = input.files && input.files[0];
+  if(!f) return;
+  var fd = new FormData();
+  fd.append("fichier", f);
+  toast("Lecture de " + f.name + "…");
+  fetch("/api/importer", {method:"POST", body: fd})
+    .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+    .then(function(x){
+      input.value = "";
+      if(!x.ok){ toast(x.j.erreur || "import impossible"); return; }
+      if(x.j.source === "json"){
+        NOTE = x.j.note; NOTE.id = null;
+        afficher(); controler();
+        toast("Note du club " + (x.j.club || "—") + " chargée" +
+              (x.j.avertissements.length ? " — " + x.j.avertissements[0] : ""));
+        return;
+      }
+      IMP = x.j;
+      if(!NOTE) nouvelle();
+      dessinerImport();
+      $("ovl").classList.add("on");
+    })
+    .catch(function(){ input.value=""; toast("import impossible"); });
+}
+
+function dessinerImport(){
+  $("impFic").textContent = IMP.fichier + " · " + IMP.source.toUpperCase() +
+                            " · " + IMP.nb_lignes + " lignes";
+  $("impTexte").textContent = IMP.texte || "(aucun texte extrait)";
+  var g = $("impG"); g.innerHTML = "";
+
+  if(!IMP.detections.length && !IMP.epreuves.length){
+    g.innerHTML = '<div class="alerte">Aucun champ n\'a pu être lu dans ce document. ' +
+      'S\'il s\'agit d\'un PDF scanné, le texte n\'est pas extractible : il faut saisir ' +
+      'la note à la main.</div>';
+    return;
+  }
+
+  var h = '<div class="imp-t">Champs détectés</div>';
+  IMP.detections.forEach(function(d, i){
+    h += '<div class="dtc"><input type="checkbox" class="dch" data-i="'+i+'" checked>' +
+      '<div><div class="l">'+esc(d.libelle)+' — <span class="v">'+esc(String(d.valeur))+'</span></div>' +
+      (d.extrait ? '<div class="x">« '+esc(d.extrait)+' »</div>' : '') +
+      (d.note ? '<div class="n">'+esc(d.note)+'</div>' : '') +
+      '</div></div>';
+  });
+
+  if(IMP.epreuves.length){
+    h += '<div class="imp-t">Épreuves détectées ('+IMP.epreuves.length+')</div>' +
+         '<div class="dtc"><input type="checkbox" id="chkEp" checked><div>' +
+         '<div class="l">Remplacer les épreuves de la note</div>';
+    IMP.epreuves.forEach(function(e){
+      h += '<div class="x">'+esc(e.categorie+" "+e.arme+" "+e.genre+" "+
+           (e.type==="E"?"équipes":"individuel")+" — "+e.appel+" / "+e.scratch+" / "+e.debut+
+           (e.tarif==null ? " — tarif non lu dans le document" : " — "+e.tarif+" €")+
+           (e.arme_deduite ? " — arme déduite du document" : ""))+'</div>';
+    });
+    h += '</div></div>';
+  }
+
+  var coch = Object.keys(IMP.mentions).filter(function(k){ return IMP.mentions[k]; });
+  h += '<div class="imp-t">Mentions repérées dans le texte ('+coch.length+')</div>' +
+       '<div class="dtc"><input type="checkbox" id="chkMe" checked><div>' +
+       '<div class="l">Cocher ces mentions</div><div class="x">'+
+       (coch.length ? esc(coch.map(libMention).join(", ")) : "aucune")+'</div></div></div>';
+
+  if(IMP.non_exploite.length){
+    h += '<div class="imp-t">Lignes horaires non exploitées</div>';
+    IMP.non_exploite.forEach(function(l){
+      h += '<div class="alerte">« '+esc(l)+' » — moins de trois horaires : à saisir à la main.</div>';
+    });
+  }
+  if(IMP.montants_orphelins.length){
+    h += '<div class="imp-t">Montants non rattachés à une catégorie</div>';
+    IMP.montants_orphelins.forEach(function(o){
+      h += '<div class="alerte">'+esc(o.montants.join(" € / "))+' € — « '+esc(o.extrait)+' »</div>';
+    });
+  }
+  g.innerHTML = h;
+}
+
+function libMention(cle){
+  var m = REF.mentions.filter(function(x){ return x.cle === cle; })[0];
+  return m ? m.libelle : cle;
+}
+
+function esc(t){
+  return String(t == null ? "" : t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function toutCocher(v){
+  document.querySelectorAll("#impG input[type=checkbox]").forEach(function(c){ c.checked = v; });
+}
+
+function appliquerImport(){
+  if(!IMP || !NOTE) return;
+  var n = 0;
+  document.querySelectorAll("#impG .dch").forEach(function(c){
+    if(!c.checked) return;
+    var d = IMP.detections[+c.dataset.i];
+    set(NOTE, d.champ, d.valeur);
+    n++;
+  });
+  var ep = $("chkEp");
+  if(ep && ep.checked && IMP.epreuves.length){
+    NOTE.epreuves = IMP.epreuves.map(function(e){
+      return {jour:e.jour, categorie:e.categorie, arme:e.arme, genre:e.genre, type:e.type,
+              appel:e.appel, scratch:e.scratch, debut:e.debut, tarif:e.tarif,
+              tarif_hors_delai:e.tarif_hors_delai, effectif_prevu:e.effectif_prevu};
+    });
+    n += IMP.epreuves.length;
+  }
+  var me = $("chkMe");
+  if(me && me.checked){
+    NOTE.mentions = NOTE.mentions || {};
+    Object.keys(IMP.mentions).forEach(function(k){
+      if(IMP.mentions[k]) NOTE.mentions[k] = true;
+    });
+  }
+  fermerImport();
+  afficher();
+  controler();
+  toast(n + " élément(s) repris du document — à vérifier avant enregistrement");
+}
+
+function fermerImport(){ $("ovl").classList.remove("on"); }
+
+init();
+</script>
+<script>
+// Heartbeat -> portail (fermeture onglet = arret automatique)
+(function() {
+  var PORTAIL = "http://localhost:5000";
+  var OID = "notesorga";
+  function ping() {
+    fetch(PORTAIL + "/api/heartbeat/" + OID, {method:"POST", keepalive:true}).catch(function(){});
+  }
+  ping();
+  setInterval(ping, 10000);
+})();
+</script>
+</body>
+</html>

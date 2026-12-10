@@ -43,10 +43,18 @@ Source: "PREMIER_LANCEMENT.bat"; DestDir: "{app}"; Flags: ignoreversion"""
         "*.log",
     ])
 
+    # Exclusions propres a un outil : donnees runtime que l'installeur ne doit
+    # ni embarquer (poste du publieur) ni ecraser (poste de l'utilisateur).
+    # Pas de "data\\*" global : CalendrierLREGE livre ses donnees dans data/.
+    EXCLUDES_OUTIL = {
+        "NotesOrga": ["data\\*", "tests\\notes_*_test.json"],
+    }
+
     files_outils = ""
     for o in outils:
         d = o['dossier']
-        files_outils += f'\nSource: "{d}\\*"; DestDir: "{{app}}\\{d}"; Flags: ignoreversion recursesubdirs; Excludes: "{EXCLUDES}"'
+        ex = ",".join([EXCLUDES] + EXCLUDES_OUTIL.get(d, []))
+        files_outils += f'\nSource: "{d}\\*"; DestDir: "{{app}}\\{d}"; Flags: ignoreversion recursesubdirs; Excludes: "{ex}"'
 
     iss = f"""; ================================================================
 ;  Portail LREGE - Installeur Inno Setup

@@ -1,0 +1,302 @@
+# -*- coding: utf-8 -*-
+"""Tests de l'import assiste (PDF / DOCX).
+
+Necessite reportlab, pdfplumber et python-docx.
+Execution depuis la racine du module :  python tests/test_import.py
+"""
+import io, os, sys
+ICI = os.path.dirname(os.path.abspath(__file__))
+RACINE = os.path.dirname(ICI)
+sys.path.insert(0, RACINE)
+sys.path.insert(0, ICI)
+import importateur as I
+import regles as R
+
+TITRE = "ÉPREUVE RÉGIONALE N°2 M15 ÉPÉE — CERCLE D'ESCRIME DE NANCY"
+LIGNES = [
+    "Note d'organisation",
+    "Dimanche 15 mars 2026",
+    "Gymnase Jean Moulin, 12 rue des Sports, 54000 Nancy",
+    "Parking gratuit devant le gymnase.",
+    "Responsable : Jean Dupont — 06 12 34 56 78 — contact@club-exemple.fr",
+    "HORAIRES",
+    "M15 Épée Hommes : appel 10h00, scratch 10h30, début 10h45",
+    "M15 Épée Dames : appel 13h00, scratch 13h30, début 13h45",
+    "ENGAGEMENTS",
+    "Inscriptions par les clubs sur l'extranet FFE.",
+    "Droit d'engagement M15 : 10 €",
+    "Clôture des engagements : 04/03/2026 à 23h59.",
+    "Engagement hors délai jusqu'au 12/03/2026, règlement sur HelloAsso.",
+    "En cas d'absence d'un tireur engagé, les frais restent dus.",
+    "FORMULE",
+    "Deux tours de poules avec décalage par club, puis tableau d'élimination directe.",
+    "ARBITRAGE",
+    "Chaque club engageant 4 tireurs et plus doit fournir un arbitre.",
+    "DIVERS",
+    "Directoire technique constitué sur place. Contrôle du matériel avant les poules.",
+    "Buvette et restauration chaude sur place. Récompenses aux trois premiers.",
+]
+
+
+def _pdf(lignes):
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import SimpleDocTemplate, Paragraph
+    buf = io.BytesIO()
+    d = SimpleDocTemplate(buf, pagesize=A4)
+    ss = getSampleStyleSheet()
+    flow = [Paragraph(TITRE, ss["Heading1"])]
+    for l in lignes:
+        flow.append(Paragraph(l, ss["Normal"]))
+    d.build(flow)
+    return buf.getvalue()
+
+
+def _pdf_brut(lignes):
+    """PDF sans le titre commun : sert aux cas ou l'arme du document compte."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import SimpleDocTemplate, Paragraph
+    buf = io.BytesIO()
+    d = SimpleDocTemplate(buf, pagesize=A4)
+    ss = getSampleStyleSheet()
+    d.build([Paragraph(l, ss["Normal"]) for l in lignes])
+    return buf.getvalue()
+
+
+def _docx_tableau():
+    """Horaires dans un tableau plutot qu'en prose."""
+    import docx
+    doc = docx.Document()
+    doc.add_heading(TITRE, 1)
+    for l in LIGNES[:5]:
+        doc.add_paragraph(l)
+    doc.add_paragraph("HORAIRES")
+    t = doc.add_table(rows=1, cols=4)
+    h = t.rows[0].cells
+    h[0].text, h[1].text, h[2].text, h[3].text = "Épreuve", "Appel", "Scratch", "Début"
+    for lib, a, s, b in [("M15 Épée Hommes", "10h00", "10h30", "10h45"),
+                         ("M15 Épée Dames", "13h00", "13h30", "13h45")]:
+        r = t.add_row().cells
+        r[0].text, r[1].text, r[2].text, r[3].text = lib, a, s, b
+    for l in LIGNES[8:]:
+        doc.add_paragraph(l)
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+def _valeurs(res):
+    return dict((d["champ"], d["valeur"]) for d in res["detections"])
+
+
+ko = []
+_n = [0]
+
+
+def ok(cond, msg):
+    _n[0] += 1
+    if not cond:
+        ko.append(msg)
+
+
+# --- 1. PDF en prose ------------------------------------------------------
+res = I.detecter(I.extraire("note.pdf", _pdf(LIGNES)))
+v = _valeurs(res)
+ok(v.get("date_debut") == "2026-03-15", "PDF date_debut : %r" % v.get("date_debut"))
+ok(v.get("cloture_annoncee") == "2026-03-04", "PDF cloture : %r" % v.get("cloture_annoncee"))
+ok(v.get("hors_delai_annonce") == "2026-03-12", "PDF hors delai : %r" % v.get("hors_delai_annonce"))
+ok(v.get("lieu.cp") == "54000" and v.get("lieu.ville") == "Nancy", "PDF lieu : %r" % v)
+ok(v.get("organisateur.email") == "contact@club-exemple.fr", "PDF mail : %r" % v.get("organisateur.email"))
+ok(v.get("organisateur.tel", "").replace(" ", "") == "0612345678", "PDF tel : %r" % v.get("organisateur.tel"))
+ok(v.get("niveau_engagement") == "club", "PDF niveau : %r" % v.get("niveau_engagement"))
+ok("match_3e_place_individuel" not in v, "PDF : 3e place detectee a tort")
+ok(len(res["epreuves"]) == 2, "PDF : %d epreuves" % len(res["epreuves"]))
+e0 = res["epreuves"][0]
+ok((e0["categorie"], e0["arme"], e0["genre"], e0["type"]) == ("M15", "E", "H", "I"),
+   "PDF epreuve 0 : %r" % e0)
+ok((e0["appel"], e0["scratch"], e0["debut"]) == ("10:00", "10:30", "10:45"),
+   "PDF horaires : %r" % e0)
+ok(e0["tarif"] == 10, "PDF tarif rattache : %r" % e0["tarif"])
+ok(res["epreuves"][1]["genre"] == "D", "PDF epreuve 1 genre : %r" % res["epreuves"][1])
+
+# --- 2. DOCX avec tableau -------------------------------------------------
+res2 = I.detecter(I.extraire("note.docx", _docx_tableau()))
+v2 = _valeurs(res2)
+ok(len(res2["epreuves"]) == 2, "DOCX : %d epreuves" % len(res2["epreuves"]))
+ok(res2["epreuves"][0]["appel"] == "10:00", "DOCX horaires tableau : %r" % res2["epreuves"][0])
+ok(v2.get("date_debut") == "2026-03-15", "DOCX date_debut : %r" % v2.get("date_debut"))
+ok(v2.get("cloture_annoncee") == "2026-03-04", "DOCX cloture : %r" % v2.get("cloture_annoncee"))
+
+# --- 3. Aucun tarif dans le document : rien ne doit etre devine -----------
+sans_euro = [l for l in LIGNES if "€" not in l]
+res3 = I.detecter(I.extraire("x.pdf", _pdf(sans_euro)))
+ok(all(e["tarif"] is None for e in res3["epreuves"]),
+   "tarif invente : %r" % [e["tarif"] for e in res3["epreuves"]])
+ok(res3["mentions"]["tarifs"] is False, "mention tarifs cochee a tort")
+n = {"type_epreuve": "ER2", "niveau_engagement": "club", "date_debut": "2026-03-15",
+     "date_fin": "2026-03-15", "cloture_annoncee": "2026-03-04",
+     "hors_delai_annonce": "2026-03-12", "epreuves": res3["epreuves"],
+     "mentions": res3["mentions"]}
+codes = set(a["code"] for a in R.controler(n) if a["niveau"] == R.BLOQUANT)
+ok("C12" in codes, "une note sans tarif doit bloquer en C12 : %r" % sorted(codes))
+
+# --- 4. Ligne d'horaire incomplete : signalee, pas completee --------------
+res4 = I.detecter(I.extraire("y.pdf", _pdf([
+    "Dimanche 15 mars 2026",
+    "M15 Épée Hommes : appel 10h00, scratch 10h30"])))
+ok(res4["epreuves"] == [], "epreuve retenue avec 2 horaires seulement")
+ok(len(res4["non_exploite"]) == 1, "ligne incomplete non signalee : %r" % res4["non_exploite"])
+
+# --- 4bis. Mise en page reelle : arme dans le titre, "H / F", en-tetes de jour,
+#           horaires en majuscule, tarif en fin de ligne --------------------
+REEL = [
+    "ÉPREUVE GRAND EST FLEURET « HORIZON 2036 » Hommes / Dames M15",
+    "Samedi 26 septembre 2026",
+    "Catégories\tAppel\tScratch\tAssaut\tTarif",
+    "M15 H / F Ligue Grand-EST\t11h00\t11h30\t11H45\t\t15€",
+    "Dimanche 27 septembre 2026",
+    "M17 H / F open\t9h00\t9h30\t9h45\t\t20€",
+    "Clôture des engagements : 16/09/2026 à 23h59.",
+]
+res5 = I.detecter(I.extraire("reel.pdf", _pdf_brut(REEL)))
+ep = res5["epreuves"]
+ok(len(ep) == 4, "mise en page reelle : %d epreuves au lieu de 4" % len(ep))
+ok(all(e["arme"] == "F" for e in ep), "arme du titre non propagee : %r" % [e["arme"] for e in ep])
+ok(all(e.get("arme_deduite") for e in ep), "arme deduite non signalee")
+ok(sorted(set(e["genre"] for e in ep)) == ["D", "H"], "« H / F » non eclate en deux epreuves")
+m15 = [e for e in ep if e["categorie"] == "M15"]
+ok(len(m15) == 2, "M15 : %d epreuves" % len(m15))
+ok(m15[0]["appel"] == "11:00", "« M15 H » lu comme une heure : appel %r" % m15[0]["appel"])
+ok(m15[0]["debut"] == "11:45", "horaire en majuscule (11H45) non lu : %r" % m15[0]["debut"])
+ok(m15[0]["tarif"] == 15, "tarif de fin de ligne non rattache : %r" % m15[0]["tarif"])
+ok(m15[0]["jour"] == "2026-09-26", "en-tete de journee non applique : %r" % m15[0]["jour"])
+m17 = [e for e in ep if e["categorie"] == "M17"]
+ok(m17 and m17[0]["jour"] == "2026-09-27", "2e journee non appliquee : %r" % (m17 and m17[0]["jour"]))
+ok(m17 and m17[0]["tarif"] == 20, "tarif M17 : %r" % (m17 and m17[0]["tarif"]))
+
+# deux armes citees : aucune deduction
+res6 = I.detecter(I.extraire("deux.pdf", _pdf_brut([
+    "ÉPREUVE RÉGIONALE FLEURET ET ÉPÉE M15",
+    "Samedi 26 septembre 2026",
+    "M15 H / F\t11h00\t11h30\t11h45"])))
+ok(res6["epreuves"] == [], "arme deduite alors que deux armes sont citees")
+ok(len(res6["non_exploite"]) == 1, "ligne sans arme non signalee : %r" % res6["non_exploite"])
+
+# --- 4ter. Formulations reelles des dates d'engagement --------------------
+res7 = I.detecter(I.extraire("dates.pdf", _pdf_brut([
+    "Samedi 26 septembre 2026",
+    "Engagement jusqu'au lundi 21 septembre 2026 23h59 sur le site FFE",
+    "L'extranet reste ouvert jusqu'au 21 septembre 2026",
+    "Engagements hors delais jusqu'au 24 septembre 2026 avec tarif x 3"])))
+v7 = _valeurs(res7)
+ok(v7.get("cloture_annoncee") == "2026-09-21",
+   "« Engagement jusqu'au ... » non lu comme date annoncee : %r" % v7.get("cloture_annoncee"))
+ok(v7.get("extranet_annonce") == "2026-09-21", "extranet non detecte : %r" % v7.get("extranet_annonce"))
+ok(v7.get("hors_delai_annonce") == "2026-09-24", "hors delai : %r" % v7.get("hors_delai_annonce"))
+ok(v7.get("date_debut") == "2026-09-26",
+   "les dates d'engagement polluent la date de competition : %r" % v7.get("date_debut"))
+n7 = {"type_epreuve": "ER1", "niveau_engagement": "club", "date_debut": "2026-09-26",
+      "date_fin": "2026-09-26", "cloture_annoncee": v7.get("cloture_annoncee"),
+      "extranet_annonce": v7.get("extranet_annonce"),
+      "hors_delai_annonce": v7.get("hors_delai_annonce"), "epreuves": [], "mentions": {}}
+c7 = set(a["code"] for a in R.controler(n7))
+ok("C30" in c7 and "C04" not in c7, "date du lundi mal qualifiee : %r" % sorted(c7))
+
+# --- 4quater. Dates ecrites sans l'annee (cas le plus frequent) -----------
+res8 = I.detecter(I.extraire("an.pdf", _pdf_brut([
+    "Samedi 26 septembre 2026 - Dimanche 27 septembre 2026",
+    "Engagement jusqu'au lundi 21 septembre 23h59 sur le site FFE",
+    "Engagements hors delais jusqu'au jeudi 24 avec tarif x 3"])))
+v8 = _valeurs(res8)
+ok(v8.get("cloture_annoncee") == "2026-09-21",
+   "annee non completee depuis le document : %r" % v8.get("cloture_annoncee"))
+ok("hors_delai_annonce" not in v8,
+   "« jeudi 24 » complete au juge : %r" % v8.get("hors_delai_annonce"))
+ok(I.annee_du_document(["Samedi 26 septembre 2026", "le 12/03/2025"]) is None,
+   "deux annees dans le document : aucune completion ne doit avoir lieu")
+
+# --- 5. Formats refuses ---------------------------------------------------
+for nom in ("note.doc", "note.odt"):
+    try:
+        I.extraire(nom, b"xx")
+        ko.append("format %s accepte a tort" % nom)
+    except I.ImportError_ as e:
+        ok(len(str(e)) > 20, "message d'erreur trop court pour %s" % nom)
+
+# --- 5bis. Note reelle d'ER2 epee (mise en page d'un club, decembre 2026) --
+# Fixture TEXTE (pas le PDF du club) reprenant la mise en page qui a fait
+# echouer l'import : cloture coupee en fin de ligne, « Homme / Dame » au
+# singulier, programme relu dans un tableau, tarif commun a trois categories.
+CHALONS = [
+    "ÉPREUVE RÉGIONALE GRAND EST",
+    "ÉPÉE · M15 À SENIOR · DAME & HOMME",
+    "9 ET 10 JANVIER 2027",
+    "PROGRAMME DE LA COMPÉTITION",
+    "SAMEDI 9 JANVIER 2027",
+    "Catégorie Épreuve Appel Scratch Début",
+    "M15 Homme / Dame 10h 00 10h 30 11h 00",
+    "M20 Homme / Dame 12h 30 13h00 13h30",
+    "DIMANCHE 10 JANVIER 2027",
+    "Catégorie Épreuve Appel Scratch Début",
+    "M17 Homme / Dame 8h 45 9h 00 9h 30",
+    "Seniors Homme / Dame 10h 00 10h 30 11h 00",
+    "Complexe sportif, 19 avenue du Stade, 51000 Châlons-en-Champagne",
+    "Les engagements aux épreuves individuelles et par équipes sont effectués par les clubs sur l’extranet, au plus",
+    "tard le mercredi 30 décembre 2026 à 23 h 59.",
+    "L'extranet reste ouvert jusqu'au Lundi 4 janvier 2027 à 23h59 pour les retardataires.",
+    "Droits d’engagement :",
+    "M15 : 10 € en individuel",
+    "M17, M20 et Seniors : 15 €",
+]
+ex_ch = {"source": "pdf", "texte": "\n".join(CHALONS), "lignes": list(CHALONS),
+         # pdfplumber relit le programme du samedi comme un tableau, APRES le texte
+         "tableaux": [[["Catégorie", "Épreuve", "Appel", "Scratch", "Début"],
+                       ["M15", "Homme / Dame", "10h 00", "10h 30", "11h 00"],
+                       ["M20", "Homme / Dame", "12h 30", "13h00", "13h30"]]]}
+res_ch = I.detecter(ex_ch)
+v_ch = _valeurs(res_ch)
+ep_ch = res_ch["epreuves"]
+# (1) cloture coupee sur deux lignes + « au plus tard »
+ok(v_ch.get("cloture_annoncee") == "2026-12-30",
+   "Chalons : cloture sur deux lignes non lue : %r" % v_ch.get("cloture_annoncee"))
+ok(v_ch.get("date_debut") == "2027-01-09",
+   "Chalons : la date de cloture est prise pour la date de debut : %r" % v_ch.get("date_debut"))
+ok(v_ch.get("extranet_annonce") == "2027-01-04", "Chalons : extranet %r" % v_ch.get("extranet_annonce"))
+# (2) « Homme / Dame » au singulier -> H et D
+ok(sorted((e["categorie"], e["genre"]) for e in ep_ch) ==
+   sorted((c, g) for c in ("M15", "M20", "M17", "Seniors") for g in "HD"),
+   "Chalons : epreuves H/D : %r" % [(e["categorie"], e["genre"], e["jour"]) for e in ep_ch])
+# (3) pas de doublon tableau / texte, chaque epreuve a son vrai jour
+jours = {(e["categorie"], e["genre"]): e["jour"] for e in ep_ch}
+ok(len(ep_ch) == 8 and jours[("M15", "H")] == "2027-01-09"
+   and jours[("M20", "D")] == "2027-01-09" and jours[("M17", "H")] == "2027-01-10",
+   "Chalons : doublons ou jours faux : %r" % [(e["categorie"], e["genre"], e["jour"]) for e in ep_ch])
+# (4) un tarif pour plusieurs categories
+tar = {e["categorie"]: e["tarif"] for e in ep_ch}
+ok(tar == {"M15": 10, "M17": 15, "M20": 15, "Seniors": 15},
+   "Chalons : tarif multi-categories : %r" % tar)
+
+# --- 6. Route /api/importer ----------------------------------------------
+import app as A
+A.DATA_FILE = os.path.join(ICI, "notes_import_test.json")
+c = A.app.test_client()
+r = c.post("/api/importer", data={"fichier": (io.BytesIO(_pdf(LIGNES)), "note.pdf")},
+           content_type="multipart/form-data")
+ok(r.status_code == 200, "POST /api/importer : %s" % r.status_code)
+j = r.get_json()
+ok(len(j["epreuves"]) == 2 and j["source"] == "pdf", "route import : %r" % j.get("source"))
+ok("Gymnase Jean Moulin" in j["texte"], "texte source absent de la reponse")
+r = c.post("/api/importer", data={"fichier": (io.BytesIO(b"xx"), "note.doc")},
+           content_type="multipart/form-data")
+ok(r.status_code == 400 and "docx" in r.get_json()["erreur"], "refus .doc : %r" % r.get_json())
+ok(c.post("/api/importer", data={}, content_type="multipart/form-data").status_code == 400,
+   "import sans fichier")
+if os.path.exists(A.DATA_FILE):
+    os.remove(A.DATA_FILE)
+
+if ko:
+    for m in ko:
+        print("FAIL :", m)
+    sys.exit(1)
+print("import : %d/%d OK" % (_n[0], _n[0]))
