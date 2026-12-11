@@ -142,17 +142,53 @@ def _heures(t):
     return out
 
 
-def _dates(t):
-    """Toutes les dates d'une chaîne, au format AAAA-MM-JJ, dans l'ordre."""
-    out = []
-    for m in RE_DATE_TXT.finditer(_sans_accent(t or "")):
-        j, mo, a = int(m.group(1)), MOIS[m.group(2)], int(m.group(3))
-        out.append("%04d-%02d-%02d" % (a, mo, j))
-    for m in RE_DATE_NUM.finditer(t or ""):
+JOURS_SEM = "lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche"
+_MOIS_RE = "|".join(MOIS)
+# « Samedi 10 et Dimanche 11 octobre 2026 », « 5-6 decembre 2026 »,
+# « 21 et 22 novembre 2026 » : deux dates partagent le mois et l'annee.
+RE_DATE_GROUPE = re.compile(
+    r"(?<!\d)(\d{1,2})(?:er)?\s*(?:et|-|–|&|au)\s*(?:(?:%s)\s+)?(\d{1,2})(?:er)?\s+(%s)\s+(\d{4})"
+    % (JOURS_SEM, _MOIS_RE))
+
+
+def _norm(t):
+    """Texte sans accents, minuscule, apostrophes unifiees, mots recolles par
+    l'extraction PDF separes : « avant lemercredi » -> « avant le mercredi »,
+    « 22novembre » -> « 22 novembre »."""
+    t = _sans_accent(t or "").replace("\u2019", "'").replace("\u2018", "'")
+    t = re.sub(r"\b(le|au|du|ce)(%s)\b" % JOURS_SEM, r"\1 \2", t)
+    t = re.sub(r"(\d)(%s)\b" % _MOIS_RE, r"\1 \2", t)
+    return t
+
+
+def _dates_pos(t, annee=None, deja_norm=False):
+    """[(position, 'AAAA-MM-JJ')] dans le texte normalise, tries par position.
+    Les dates sans annee ne sont completees que si `annee` est fournie."""
+    n = t if deja_norm else _norm(t)
+    out = {}
+    for m in RE_DATE_TXT.finditer(n):
+        out.setdefault("%04d-%02d-%02d" % (int(m.group(3)), MOIS[m.group(2)], int(m.group(1))),
+                       m.start())
+    for m in RE_DATE_GROUPE.finditer(n):
+        mo, a = MOIS[m.group(3)], int(m.group(4))
+        for k, g in ((m.start(1), 1), (m.start(2), 2)):
+            j = int(m.group(g))
+            if 1 <= j <= 31:
+                out.setdefault("%04d-%02d-%02d" % (a, mo, j), k)
+    for m in RE_DATE_NUM.finditer(n):
         j, mo, a = int(m.group(1)), int(m.group(2)), int(m.group(3))
         if 1 <= mo <= 12 and 1 <= j <= 31:
-            out.append("%04d-%02d-%02d" % (a, mo, j))
-    return out
+            out.setdefault("%04d-%02d-%02d" % (a, mo, j), m.start())
+    if annee:
+        for m in RE_DATE_SANS_AN.finditer(n):
+            out.setdefault("%s-%02d-%02d" % (annee, MOIS[m.group(2)], int(m.group(1))),
+                           m.start())
+    return sorted(((p, d) for d, p in out.items()))
+
+
+def _dates(t):
+    """Toutes les dates (avec annee) d'une chaîne, au format AAAA-MM-JJ, dans l'ordre."""
+    return [d for _, d in _dates_pos(t)]
 
 
 def annee_du_document(lignes):
@@ -169,15 +205,7 @@ def _dates_completees(t, annee):
     """Dates de la chaine, y compris celles sans annee si `annee` est fournie.
     Une date reduite au seul quantieme (« jeudi 24 ») n'est jamais completee :
     trop ambigue pour etre devinee."""
-    out = list(_dates(t))
-    if not annee:
-        return out
-    for m in RE_DATE_SANS_AN.finditer(_sans_accent(t or "")):
-        j, mo = int(m.group(1)), MOIS[m.group(2)]
-        d = "%s-%02d-%02d" % (annee, mo, j)
-        if d not in out:
-            out.append(d)
-    return out
+    return [d for _, d in _dates_pos(t, annee)]
 
 
 def _trouver(t, table):
@@ -227,7 +255,7 @@ def arme_globale(extrait):
 RE_DEUX_GENRES = re.compile(r"\b(h|hommes?|messieurs)\s*[/&+]\s*(f|d|dames?|femmes?)\b", re.I)
 
 
-def detecter_epreuves(extrait):
+def detecter_epreuves(extrait, annee=None):
     """Une epreuve n'est retenue que si la ligne porte une categorie ET trois
     horaires. L'arme vient de la ligne, ou du document s'il n'en cite qu'une.
     Deux horaires ou moins : la ligne est signalee comme non exploitee plutot
@@ -251,7 +279,9 @@ def detecter_epreuves(extrait):
     jour_courant = ""
     for ligne, de_tableau in sources:
         h = _heures(ligne)
-        d = _dates(ligne)
+        # en-tete « Samedi 5 decembre - Sabre » : annee completee si le
+        # document n'en cite qu'une (regle de annee_du_document)
+        d = _dates_completees(ligne, annee)
         # en-tete de journee : une date, pas d'horaire, ligne courte
         if d and not h and len(ligne) < 70:
             jour_courant = d[0]
@@ -320,9 +350,102 @@ def detecter_tarifs(extrait, epreuves):
 # --------------------------------------------------------------------------
 # Détection globale
 # --------------------------------------------------------------------------
-def _det(champ, libelle, valeur, extrait_src, note=""):
+def _det(champ, libelle, valeur, extrait_src, note="", a_verifier=False):
+    """`a_verifier` : lecture heuristique (salle, club, responsable...). La
+    detection est proposee DECOCHEE dans l'interface : jamais appliquee sans
+    un clic de l'utilisateur."""
     return {"champ": champ, "libelle": libelle, "valeur": valeur,
-            "extrait": (extrait_src or "")[:180], "note": note}
+            "extrait": (extrait_src or "")[:180], "note": note,
+            "a_verifier": bool(a_verifier)}
+
+
+A_VERIFIER = "À vérifier : lecture déduite de la mise en page."
+RE_CLUB = re.compile(
+    r"^(?:(?:cercle|club|societe|academie|association|amicale|union|salle d'armes)\b"
+    r".{0,40}\b(?:escrime|armes)\b.*|escrime\s+club\b.*|.{0,30}\bescrime\s+club\b.*)$")
+# « Organise par le Cercle des Armes de X », « 1. Organisateur : Societe d'Escrime de X »
+RE_ORGANISE = re.compile(
+    r"^\s*(?:\d+\s*[.)]\s*)?organis\w*\s*(?:par|:)\s*(?:(?:le|la|les)\s+|l['’]\s*)?"
+    r"(.{3,70}?)\s*[.;]?\s*$", re.I)
+RE_MOT_CLUB = re.compile(r"\b(?:cercle|club|societe|academie|association|amicale|union|"
+                         r"escrime|armes|ce|se|ae)\b")
+RE_SALLE = re.compile(r"^(?:salle|gymnase|complexe|halle|palais des sports|dojo|"
+                      r"centre sportif|espace)\b")
+RE_NOM = re.compile(r"^(?:[A-ZÀ-Ö][a-zà-ÿ'\-]+|[A-ZÀ-Ö][A-ZÀ-Ö'\-]+)"
+                    r"(?:\s+(?:[A-ZÀ-Ö][a-zà-ÿ'\-]+|[A-ZÀ-Ö][A-ZÀ-Ö'\-]+)){1,3}$")
+
+
+def _segments(l):
+    """Une ligne d'en-tete/pied « Club X · Titre » -> ['Club X', 'Titre']."""
+    return [s.strip() for s in re.split(r"\s[·|•–—]\s|\s-\s", l) if s.strip()]
+
+
+def detecter_lieu_organisateur(lignes):
+    """Salle, adresse, club organisateur, responsable : propositions A VERIFIER.
+
+    - salle : ligne qui suit un intitule « LIEU », sinon premiere ligne qui
+      commence par Salle / Gymnase / Complexe... ;
+    - adresse : ce qui precede le code postal sur la ligne CP + ville ;
+    - club : segment d'en-tete ou de pied du type « Cercle d'Escrime de X »,
+      le plus frequent (les en-tetes se repetent de page en page) ;
+    - responsable : nom (2 a 4 mots capitalises) qui precede le telephone ou
+      le courriel sur la meme ligne.
+    """
+    det = []
+    salle = None
+    for i, l in enumerate(lignes):
+        if re.fullmatch(r"lieu\s*:?", _sans_accent(l).strip()) and i + 1 < len(lignes):
+            salle = (lignes[i + 1], lignes[i + 1])
+            break
+    if salle is None:
+        for l in lignes:
+            if RE_SALLE.match(_sans_accent(l)) and not RE_CP_VILLE.search(l):
+                salle = (l, l)
+                break
+    if salle:
+        det.append(_det("lieu.salle", "Salle", salle[0].strip(" ,;:"), salle[1],
+                        A_VERIFIER, True))
+
+    for l in lignes:
+        m = RE_CP_VILLE.search(l)
+        if m:
+            adr = l[:m.start()].strip(" ,;:-·")
+            if adr and re.search(r"\d", adr):
+                det.append(_det("lieu.adresse", "Adresse", adr, l, A_VERIFIER, True))
+            break
+
+    explicite = None
+    for l in lignes:
+        m = RE_ORGANISE.match(l)
+        if m and RE_MOT_CLUB.search(_sans_accent(m.group(1))) \
+                and not re.search(r"\bligue\b|\bcomite\b", _sans_accent(m.group(1))):
+            explicite = (m.group(1).strip(" ,;:"), l)
+            break
+    compte = {}
+    for l in lignes:
+        for seg in _segments(l):
+            if len(seg) <= 70 and RE_CLUB.match(_sans_accent(seg)) \
+                    and not _sans_accent(seg).startswith("salle d'armes"):
+                compte.setdefault(seg, [0, l])[0] += 1
+    if explicite:
+        det.append(_det("organisateur.club", "Club organisateur", explicite[0],
+                        explicite[1], A_VERIFIER, True))
+    elif compte:
+        club, (n, src) = max(compte.items(), key=lambda kv: kv[1][0])
+        det.append(_det("organisateur.club", "Club organisateur", club, src,
+                        A_VERIFIER, True))
+
+    for l in lignes:
+        m = RE_TEL.search(l) or RE_MAIL.search(l)
+        if not m:
+            continue
+        avant = re.sub(r"^\s*(contact|responsable|renseignements)\s*:?\s*", "",
+                       l[:m.start()], flags=re.I).strip(" ,;:-·|•–—")
+        if RE_NOM.match(avant):
+            det.append(_det("organisateur.contact", "Responsable", avant, l,
+                            A_VERIFIER, True))
+            break
+    return det
 
 
 def detecter(extrait):
@@ -335,37 +458,68 @@ def detecter(extrait):
     # --- Dates de la compétition -----------------------------------------
     toutes = []
     for l in lignes:
+        # « La liste des arbitres retenus sera communiquee le jeudi 10 decembre »
+        # n'est pas une date de competition.
+        if re.search(r"communiqu|arbitres? retenus", _norm(l)):
+            continue
         for d in _dates(l):
             toutes.append((d, l))
     dates_comp = sorted({d for d, _ in toutes})
     def _est_hd(l):
         return "hors delai" in _sans_accent(l)
 
-    def _cloture_ici(t):
-        t = _sans_accent(t)
-        return bool("clotur" in t or re.search(r"engagement[s]?\s+jusqu", t)
-                    or ("engag" in t and "au plus tard" in t
-                        and not re.search(r"paiement|regle|reglement|somme", t)))
-
-    # Une phrase de cloture peut etre coupee en fin de ligne (« ...sur
-    # l'extranet, au plus / tard le mercredi 30 decembre »). La ligne qui la
-    # termine compte comme ligne de cloture si le motif n'apparait qu'en la
-    # recollant a la precedente ; seules ses propres dates sont retenues.
-    lignes_cloture = []
-    for i, l in enumerate(lignes):
-        prec = lignes[i - 1] if i else ""
-        if _est_hd(l):
-            continue
-        if _cloture_ici(l) or (prec and not _est_hd(prec)
-                               and _cloture_ici(prec + " " + l)
-                               and not _cloture_ici(prec)):
-            lignes_cloture.append(l)
-    lignes_extranet = [l for l in lignes if "extranet" in _sans_accent(l)]
-    lignes_hd = [l for l in lignes if "hors delai" in _sans_accent(l)]
     annee = annee_du_document(lignes)
-    dates_cloture = sorted({d for l in lignes_cloture for d in _dates_completees(l, annee)})
+
+    def _date_apres(motif, exclus, i):
+        """Cherche `motif` dans la ligne i recollee a la suivante (les phrases
+        sont souvent coupees : « ...au plus / tard le mercredi 4 novembre »,
+        « jusqu'au mercredi 30 / septembre 2026 »). Retient la PREMIERE date
+        qui suit le motif de pres (40 caracteres), si rien entre les deux ne
+        parle d'autre chose (`exclus`). -> (date, extrait) ou None."""
+        l = _norm(lignes[i])
+        suite = _norm(lignes[i + 1]) if i + 1 < len(lignes) else ""
+        fen = l + " " + suite
+        for m in re.finditer(motif, fen):
+            if m.start() >= len(l):          # motif propre a la ligne suivante
+                break
+            avant = fen[max(0, m.start() - 20):m.start()]
+            for p, d in _dates_pos(fen, annee, deja_norm=True):
+                if p < m.end() - 1:
+                    continue
+                if p - m.end() > 40:
+                    break
+                entre = fen[m.start():p]
+                if re.search(exclus, entre) or re.search(r"au-?\s?dela", avant):
+                    break
+                return d, (lignes[i] + " " + (lignes[i + 1] if suite else ""))[:180]
+        return None
+
+    # Cloture : « cloture », « date limite », « engagements jusqu'au », ou une
+    # phrase d'inscription/engagement suivie de « au plus tard », « avant (le) »,
+    # « jusqu'au ». Jamais une phrase de retard, de hors delai ou de paiement.
+    MOTIF_CLOTURE = (r"clotur\w*|date\s+limite|engagements?\s+jusqu|"
+                     r"(?:inscri|engag)[^.]{0,120}?(?:au plus tard(?: le)?|avant(?: le)?|jusqu'?au)")
+    EXCLUS_CLOTURE = (r"hors delai|tardiv|retardataire|ouvert|possible|pourra|"
+                      r"paiement|regl|somme|arbitre")
+    # Extranet retardataires : « l'extranet reste/restera ouvert », « retardataires »,
+    # « inscription tardive », « pourra s'inscrire jusqu'au ». Le mot « extranet »
+    # seul (lieu d'inscription) ne suffit pas.
+    MOTIF_EXT = (r"extranet[^.]{0,40}?ouvert\w*(?:[^.]{0,20}?jusqu'?au)?|"
+                 r"(?:inscription|engagement)s?\s+tardives?[^.]{0,30}?jusqu'?au|"
+                 r"pourra s'inscrire jusqu'?au|retardataires?[^.]{0,20}?jusqu'?au")
+    EXCLUS_EXT = r"hors delai|clotur"
+
+    lignes_cloture, dates_cloture, lignes_extranet, dates_ext = [], [], [], []
+    for i in range(len(lignes)):
+        if not _est_hd(lignes[i]):
+            c = _date_apres(MOTIF_CLOTURE, EXCLUS_CLOTURE, i)
+            if c and c[0] not in dates_cloture:
+                dates_cloture.append(c[0]); lignes_cloture.append(c[1])
+        e = _date_apres(MOTIF_EXT, EXCLUS_EXT, i)
+        if e and e[0] not in dates_ext:
+            dates_ext.append(e[0]); lignes_extranet.append(e[1])
+    lignes_hd = [l for l in lignes if "hors delai" in _sans_accent(l)]
     dates_hd = sorted({d for l in lignes_hd for d in _dates_completees(l, annee)})
-    dates_ext = sorted({d for l in lignes_extranet for d in _dates_completees(l, annee)})
 
     # les dates de clôture / hors délai ne sont pas des dates de compétition
     exclues = set(dates_cloture) | set(dates_hd) | set(dates_ext)
@@ -398,8 +552,12 @@ def detecter(extrait):
             break
 
     # --- Contacts ---------------------------------------------------------
+    # Les adresses de la Ligue / CRA / FFE citees dans la note (demande
+    # d'arbitre departemental, hors delai...) ne sont pas celles du club.
+    institution = re.compile(r"@(?:escrime-grandest\.fr|ffescrime\.fr|[\w.-]*lrege[\w.-]*|"
+                             r"[\w.-]*crege[\w.-]*)$|^(?:arbitrage|organisateurs)@", re.I)
     for l in lignes:
-        m = RE_MAIL.search(l)
+        m = next((x for x in RE_MAIL.finditer(l) if not institution.search(x.group(0))), None)
         if m:
             det.append(_det("organisateur.email", "Courriel", m.group(0), l))
             break
@@ -410,13 +568,45 @@ def detecter(extrait):
                             re.sub(r"[\s.\-]", " ", m.group(0)).strip(), l))
             break
 
+    det += detecter_lieu_organisateur(lignes)
+
     # --- Niveau d'engagement ---------------------------------------------
-    if re.search(r"inscription[s]? par la ligue|engagement[s]? par la ligue", texte_n):
+    # Formulations courtes (« engagements par le club ») ou longues : « Les
+    # engagements aux epreuves ... sont effectues par les clubs sur
+    # l'extranet » — verbe d'action dans la meme phrase, jamais un verbe de
+    # paiement (« regles par les clubs » parle d'argent, pas d'inscription).
+    def _niveau(qui):
+        court = r"(inscription|engagement)s?\s+par\s+%s" % qui
+        # « ...sont effectuees par », « se feront par », « doivent etre
+        # enregistres par ». Jamais un verbe de paiement (« regles par »).
+        long_ = (r"(inscription|engagement)s?\b[^.;]{0,90}?\b(?:se\s+fer[oa]nt|se\s+font|"
+                 r"(?:sont|seront|est|sera|doivent\s+etre|devront\s+etre)\s+"
+                 r"(?:effectue|realise|fait|saisi|pris|enregistre)e?s?)\s+"
+                 r"(?:en ligne\s+)?par\s+%s" % qui)
+        m = re.search(court, texte_n) or re.search(long_, texte_n)
+        return m
+    m_l = _niveau(r"la\s+ligue")
+    m_c = None if m_l else _niveau(r"(le|les)\s+clubs?")
+    if m_l:
         det.append(_det("niveau_engagement", "Inscription par", "ligue",
                         _extrait_autour(lignes, "par la ligue")))
-    elif re.search(r"inscription[s]? par le[s]? club|engagement[s]? par le[s]? club", texte_n):
+    elif m_c:
         det.append(_det("niveau_engagement", "Inscription par", "club",
-                        _extrait_autour(lignes, "par le club")))
+                        _extrait_autour(lignes, "par le club")
+                        or _extrait_autour(lignes, "par les clubs")))
+    else:
+        # Formulation implicite : « inscriptions enregistrees en ligne sur le
+        # serveur de la FFE / sur l'extranet » -> le club inscrit ses tireurs.
+        # Deduction : proposee a verifier, jamais appliquee d'office.
+        tn = _norm(extrait["texte"])
+        serveur = r"sur\s+(?:l'\s?extranet|le serveur de la ffe|le site de la ffe|le site federal)"
+        m_i = re.search(r"(?:(inscription|engagement)s?\b[^.;]{0,80}?\b(?:enregistre|effectue|saisi|"
+                        r"fait|faite|parvenir)\w*|enregistrement des (?:inscription|engagement)s)"
+                        r"\s+(?:en ligne\s+)?" + serveur, tn)
+        if m_i and not re.search(r"\bligue\b", m_i.group(0)):
+            det.append(_det("niveau_engagement", "Inscription par", "club",
+                            m_i.group(0), "Déduit de l'inscription en ligne sur le serveur "
+                            "de la FFE : à confirmer.", True))
 
     # --- Formule ----------------------------------------------------------
     if re.search(r"3e place|troisieme place", texte_n) and \
@@ -428,7 +618,7 @@ def detecter(extrait):
                         "À vérifier : s'applique-t-il à l'individuel ou aux équipes ?"))
 
     # --- Épreuves et tarifs ----------------------------------------------
-    epreuves, non_exploitees = detecter_epreuves(extrait)
+    epreuves, non_exploitees = detecter_epreuves(extrait, annee_du_document(lignes))
     rattaches, orphelins = detecter_tarifs(extrait, epreuves)
     for e in epreuves:
         cle = (e["categorie"], e["type"])

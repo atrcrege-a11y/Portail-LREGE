@@ -229,6 +229,7 @@ for nom in ("note.doc", "note.odt"):
 # echouer l'import : cloture coupee en fin de ligne, « Homme / Dame » au
 # singulier, programme relu dans un tableau, tarif commun a trois categories.
 CHALONS = [
+    "Cercle d’Escrime d’Exempleville · Épreuve régionale Grand Est 2027",
     "ÉPREUVE RÉGIONALE GRAND EST",
     "ÉPÉE · M15 À SENIOR · DAME & HOMME",
     "9 ET 10 JANVIER 2027",
@@ -241,6 +242,8 @@ CHALONS = [
     "Catégorie Épreuve Appel Scratch Début",
     "M17 Homme / Dame 8h 45 9h 00 9h 30",
     "Seniors Homme / Dame 10h 00 10h 30 11h 00",
+    "LIEU",
+    "Salle d’Armes du Cercle d’Escrime d’Exempleville",
     "Complexe sportif, 19 avenue du Stade, 51000 Châlons-en-Champagne",
     "Les engagements aux épreuves individuelles et par équipes sont effectués par les clubs sur l’extranet, au plus",
     "tard le mercredi 30 décembre 2026 à 23 h 59.",
@@ -248,6 +251,9 @@ CHALONS = [
     "Droits d’engagement :",
     "M15 : 10 € en individuel",
     "M17, M20 et Seniors : 15 €",
+    "CONTACT",
+    "Jean DUPONT · 06 00 00 00 01 · contact@club-exemple.fr",
+    "Cercle d’Escrime d’Exempleville · Épreuve régionale Grand Est 2027",
 ]
 ex_ch = {"source": "pdf", "texte": "\n".join(CHALONS), "lignes": list(CHALONS),
          # pdfplumber relit le programme du samedi comme un tableau, APRES le texte
@@ -276,6 +282,147 @@ ok(len(ep_ch) == 8 and jours[("M15", "H")] == "2027-01-09"
 tar = {e["categorie"]: e["tarif"] for e in ep_ch}
 ok(tar == {"M15": 10, "M17": 15, "M20": 15, "Seniors": 15},
    "Chalons : tarif multi-categories : %r" % tar)
+
+# (5) niveau d'engagement en formulation longue (« ...sont effectues par les
+#     clubs sur l'extranet ») -> club ; cas negatif : un verbe de paiement
+#     (« regles par les clubs ») ne vaut pas niveau d'engagement.
+ok(v_ch.get("niveau_engagement") == "club",
+   "Chalons : « effectues par les clubs » non lu : %r" % v_ch.get("niveau_engagement"))
+neg = I.detecter({"source": "pdf", "texte": "Les engagements seront réglés par les clubs au pointage.",
+                  "lignes": ["Les engagements seront réglés par les clubs au pointage."],
+                  "tableaux": []})
+ok("niveau_engagement" not in _valeurs(neg), "paiement lu comme niveau d'engagement")
+# (6) salle / adresse / club / responsable : proposes A VERIFIER (decoches)
+dch = {d["champ"]: d for d in res_ch["detections"]}
+ok(dch.get("lieu.salle", {}).get("valeur") == "Salle d’Armes du Cercle d’Escrime d’Exempleville",
+   "Chalons : salle %r" % dch.get("lieu.salle"))
+ok(dch.get("lieu.adresse", {}).get("valeur") == "Complexe sportif, 19 avenue du Stade",
+   "Chalons : adresse %r" % dch.get("lieu.adresse"))
+ok(dch.get("organisateur.club", {}).get("valeur") == "Cercle d’Escrime d’Exempleville",
+   "Chalons : club %r" % dch.get("organisateur.club"))
+ok(dch.get("organisateur.contact", {}).get("valeur") == "Jean DUPONT",
+   "Chalons : responsable %r" % dch.get("organisateur.contact"))
+ok(all(dch.get(c, {}).get("a_verifier") for c in ("lieu.salle", "lieu.adresse", "organisateur.club",
+                                      "organisateur.contact")),
+   "salle/adresse/club/responsable non marques a verifier")
+ok(not dch.get("date_debut", {}).get("a_verifier", True), "une date lue sans ambiguite est marquee a verifier")
+# cas negatifs : pas de nom devant le telephone, pas d'en-tete de club, pas de salle
+neg2 = I.detecter({"source": "pdf", "texte": "", "tableaux": [], "lignes": [
+    "Renseignements au 06 00 00 00 02",
+    "Les arbitres du club d'escrime local seront présents.",
+    "Accueil à partir de 9h."]})
+v2n = _valeurs(neg2)
+ok(not any(k in v2n for k in ("organisateur.contact", "organisateur.club", "lieu.salle")),
+   "detection inventee sur texte neutre : %r" % v2n)
+
+# --- 5ter. Formulations reelles 2026-2027 (extraits anonymises) ------------
+def _det_l(lignes):
+    return _valeurs(I.detecter({"source": "pdf", "texte": "\n".join(lignes),
+                                "tableaux": [], "lignes": list(lignes)}))
+
+# cloture coupee en fin de ligne + extranet « reste ouvert » + courriel CRA
+v = _det_l([
+    "Samedi 10 et Dimanche 11 Octobre 2026",
+    "Les arbitres départementaux sont autorisés avec l'accord de la Présidente de la CRA.",
+    "Demande à faire à arbitrage@escrime-grandest.fr",
+    "Enregistrement des inscriptions en ligne sur le serveur de la FFE jusqu’au mercredi 30",
+    "septembre 2026 à 23H59.",
+    "L'extranet reste ouvert jusqu'au Lundi 5 octobre 2026 à 23h59 pour les retardataires",
+    "Au-delà de la clôture des engagements, il restera possible d’engager un compétiteur",
+    "jusqu’au jeudi 8 octobre 2026 23h59 en payant l’engagement hors délai.",
+    "Tél : 06 00 00 00 03"])
+ok(v.get("date_debut") == "2026-10-10" and v.get("date_fin") == "2026-10-11",
+   "dates groupees « Samedi 10 et Dimanche 11 » : %r / %r" % (v.get("date_debut"), v.get("date_fin")))
+ok(v.get("cloture_annoncee") == "2026-09-30", "cloture sur deux lignes : %r" % v.get("cloture_annoncee"))
+ok(v.get("extranet_annonce") == "2026-10-05", "extranet : %r" % v.get("extranet_annonce"))
+ok(v.get("hors_delai_annonce") == "2026-10-08", "hors delai : %r" % v.get("hors_delai_annonce"))
+ok("organisateur.email" not in v, "courriel de la CRA pris pour l'organisateur : %r" % v.get("organisateur.email"))
+
+# « au plus tard le » + date ligne suivante, « inscription tardive jusqu'au »,
+# courriel CRA avant celui du club
+v = _det_l([
+    "Dimanche 15 Novembre 2026 à Exempleville",
+    "Les engagements pour l'épreuve régionale se feront par les clubs sur extranet au plus tard le",
+    "Mercredi 4 novembre 2026 à 23h59.",
+    "• Inscription tardive possible jusqu’au lundi 9 novembre 2026 à 23 h 59.",
+    "Demande à faire à arbitrage@escrime-grandest.fr",
+    "contact@club-exemple.fr"])
+ok(v.get("date_debut") == "2026-11-15" and "date_fin" not in v,
+   "date de cloture prise pour date de debut : %r" % v.get("date_debut"))
+ok(v.get("cloture_annoncee") == "2026-11-04", "« au plus tard le » : %r" % v.get("cloture_annoncee"))
+ok(v.get("extranet_annonce") == "2026-11-09", "« inscription tardive » : %r" % v.get("extranet_annonce"))
+ok(v.get("organisateur.email") == "contact@club-exemple.fr", "courriel club : %r" % v.get("organisateur.email"))
+
+# « avant lemercredi » (mots colles), « 22novembre », « extranet » lieu
+# d'inscription (pas une date de retardataires), liste des arbitres communiquee
+v = _det_l([
+    "Samedi 21 et Dimanche 22novembre 2026",
+    "La liste des arbitres retenus sera communiquée le jeudi 19 novembre 2026.",
+    "Inscriptions : Elles doivent être enregistrées en ligne sur le serveur de la FFE avant lemercredi 11 novembre 2026 à",
+    "23H59. L’extranet restera ouvert jusqu’au lundi 16 novembre à 23h59 pour les éventuels retardataires."])
+ok(v.get("date_debut") == "2026-11-21" and v.get("date_fin") == "2026-11-22",
+   "dates colle/groupees : %r / %r" % (v.get("date_debut"), v.get("date_fin")))
+ok(v.get("cloture_annoncee") == "2026-11-11", "« avant lemercredi » : %r" % v.get("cloture_annoncee"))
+ok(v.get("extranet_annonce") == "2026-11-16", "extranet sans annee : %r" % v.get("extranet_annonce"))
+v = _det_l([
+    "14 Novembre 2026 à Exempleville",
+    "Les engagements pour le challenge se feront par les clubs sur",
+    "extranet au plus tard le Lundi 9 Novembre 2026 à 23h59."])
+ok(v.get("cloture_annoncee") == "2026-11-09", "cloture « sur / extranet au plus tard » : %r" % v.get("cloture_annoncee"))
+ok("extranet_annonce" not in v, "« extranet » lieu d'inscription lu comme retardataires : %r" % v.get("extranet_annonce"))
+
+# « Date limite » + en-tetes de journee sans annee (5-6 decembre 2026)
+ex = {"source": "pdf", "tableaux": [], "lignes": [
+    "5-6 décembre 2026 à Exempleville",
+    "Samedi 5 décembre - Sabre",
+    "Seniors Sabre Dames 13h00 13h15 13h30",
+    "Dimanche 6 décembre – Épée",
+    "M15 Épée Hommes 8h30 8h45 9h00",
+    " Date limite : Lundi 30 novembre 2026"]}
+ex["texte"] = "\n".join(ex["lignes"])
+r = I.detecter(ex); v = _valeurs(r)
+ok(v.get("date_debut") == "2026-12-05" and v.get("date_fin") == "2026-12-06",
+   "« 5-6 decembre » : %r / %r" % (v.get("date_debut"), v.get("date_fin")))
+ok(v.get("cloture_annoncee") == "2026-11-30", "« Date limite » : %r" % v.get("cloture_annoncee"))
+ok(sorted(e["jour"] for e in r["epreuves"]) == ["2026-12-05", "2026-12-06"],
+   "en-tete de journee sans annee : %r" % [e["jour"] for e in r["epreuves"]])
+# pas de cloture sur une phrase de paiement ou de retard
+v = _det_l(["Samedi 7 novembre 2026",
+            "Les engagements seront à régler au plus tard le mercredi 28 octobre 2026."])
+ok("cloture_annoncee" not in v, "phrase de paiement lue comme cloture : %r" % v.get("cloture_annoncee"))
+
+# Niveau d'engagement : « se feront par les clubs » ; deduction depuis
+# « enregistrees en ligne sur le serveur de la FFE » (a verifier) ; jamais
+# sur une phrase de paiement
+def _dets(lignes):
+    return {d["champ"]: d for d in I.detecter({"source": "pdf", "texte": "\n".join(lignes),
+                                               "tableaux": [], "lignes": list(lignes)})["detections"]}
+d = _dets(["Les engagements pour l'épreuve régionale se feront par les clubs sur extranet au plus tard le",
+           "Mercredi 4 novembre 2026 à 23h59."])
+ok(d.get("niveau_engagement", {}).get("valeur") == "club"
+   and not d["niveau_engagement"]["a_verifier"], "« se feront par les clubs » : %r" % d.get("niveau_engagement"))
+d = _dets(["Inscriptions : Elles doivent être enregistrées en ligne sur le serveur de la FFE avant le",
+           "mercredi 11 novembre 2026 à 23H59."])
+ok(d.get("niveau_engagement", {}).get("valeur") == "club" and d["niveau_engagement"]["a_verifier"],
+   "serveur FFE -> club a verifier : %r" % d.get("niveau_engagement"))
+d = _dets(["Enregistrement des inscriptions en ligne sur le serveur de la FFE jusqu’au mercredi 30"])
+ok(d.get("niveau_engagement", {}).get("valeur") == "club",
+   "« Enregistrement des inscriptions en ligne » : %r" % d.get("niveau_engagement"))
+d = _dets(["Les engagements seront réglés par les clubs au pointage.",
+           "Résultats en ligne sur le site de la FFE."])
+ok("niveau_engagement" not in d, "paiement / resultats lus comme niveau : %r" % d.get("niveau_engagement"))
+
+# Club organisateur : « Organisé par le Cercle des Armes de X », « Organisateur : »
+d = _dets(["15 Novembre à Exempleville", "Organisé par le Cercle des Armes d'Exempleville",
+           "Le lieu de compétition :"])
+ok(d.get("organisateur.club", {}).get("valeur") == "Cercle des Armes d'Exempleville",
+   "« Organisé par le Cercle des Armes » : %r" % d.get("organisateur.club"))
+d = _dets(["1. Organisateur : Société d’Escrime d’Exempleville", "Mail : contact@club-exemple.fr"])
+ok(d.get("organisateur.club", {}).get("valeur") == "Société d’Escrime d’Exempleville",
+   "« Organisateur : » : %r" % d.get("organisateur.club"))
+d = _dets(["Organisé par la Ligue Régionale d'Escrime du Grand Est",
+           "Organisation : Jean DUPONT", "Organise"])
+ok("organisateur.club" not in d, "ligue / personne prise pour le club : %r" % d.get("organisateur.club"))
 
 # --- 6. Route /api/importer ----------------------------------------------
 import app as A

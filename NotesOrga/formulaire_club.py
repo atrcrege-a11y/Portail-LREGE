@@ -2,8 +2,11 @@
 """
 Génère le formulaire autonome distribué aux clubs organisateurs.
 
-Un seul fichier HTML, ouvrable hors ligne, sans compte ni installation. Le club
-le remplit et enregistre un fichier `.json` que l'ATR réimporte dans NotesOrga.
+Un seul fichier HTML, ouvrable hors ligne, sans compte ni installation. Son
+usage est FACULTATIF : le club rédige et publie lui-même sa note ; ce formulaire
+l'aide à la produire (bouton « Imprimer / PDF » : la sortie EST la note du club).
+Le club peut aussi envoyer le `.json` à la Ligue, qui le réimporte dans NotesOrga
+pour contrôle et renvoie ses remarques (« Remarques au club »).
 
 Principe : le formulaire **aide à la saisie mais ne juge pas**. Il affiche et
 pré-remplit les valeurs du règlement (tarifs, horaires planchers, dates
@@ -151,8 +154,11 @@ td select{min-width:100px}
     <li>Remplissez les rubriques ci-dessous. Les valeurs du règlement (tarifs, horaires
         planchers, dates d'engagement) sont rappelées et pré-remplies sous chaque champ.</li>
     <li>Cliquez sur <b>Enregistrer le fichier</b> : un fichier <code>.json</code> est
-        téléchargé sur votre ordinateur.</li>
-    <li>Envoyez ce fichier à la Ligue, qui le contrôle et édite la note définitive.</li>
+        téléchargé sur votre ordinateur (il vous permet de reprendre la saisie).</li>
+    <li>Cliquez sur <b>Imprimer / PDF</b> et choisissez « Enregistrer au format PDF » :
+        c'est votre note d'organisation, à publier et diffuser comme d'habitude.</li>
+    <li>Facultatif : envoyez aussi le fichier <code>.json</code> à la Ligue pour un
+        contrôle ; elle vous renverra ses éventuelles remarques.</li>
   </ol>
   <p style="margin-top:8px;color:#6B7A99">Vous pouvez fermer cette page et reprendre plus tard :
      rechargez votre fichier avec le bouton <b>Reprendre un fichier</b> en bas.
@@ -234,8 +240,8 @@ td select{min-width:100px}
 <section>
   <h2>6 · Ce qui figurera dans la note</h2>
   <div class="mentions" id="mentions"></div>
-  <div class="hint" style="margin-top:8px">Décochez une rubrique et elle ne sera pas écrite
-    dans la note définitive.</div>
+  <div class="hint" style="margin-top:8px">Une rubrique se coche d'elle-même dès que vous
+    remplissez son texte ; décochez-la et elle ne sera pas écrite dans votre note.</div>
 </section>
 
 <section>
@@ -274,7 +280,7 @@ td select{min-width:100px}
 
 <div class="barre"><div class="wrap">
   <button class="btn btn-or" onclick="enregistrer()">Enregistrer le fichier</button>
-  <button class="btn btn-bl" onclick="apercu()">Aperçu de la note</button>
+  <button class="btn btn-bl" onclick="imprimer()">Imprimer / PDF</button>
   <button class="btn" onclick="document.getElementById('reprise').click()">Reprendre un fichier</button>
   <input type="file" id="reprise" accept=".json" style="display:none" onchange="reprendre(this)">
   <div class="msg" id="msg">Rien n'est envoyé sur Internet : le fichier reste sur votre ordinateur.</div>
@@ -296,6 +302,29 @@ var TXT = ["intitule","type_epreuve","date_debut","date_fin","cloture_annoncee",
   "infos_diverses","lieu.salle","lieu.adresse","lieu.cp","lieu.ville","lieu.acces",
   "organisateur.club","organisateur.contact","organisateur.tel","organisateur.email",
   "partenaires_titre"];
+
+// Champ texte -> rubrique (mention) qui l'imprime dans la note.
+var MENTION_DU_CHAMP = {"lieu.adresse":"lieu_adresse", "lieu.acces":"acces_parking",
+  "organisateur.contact":"contact_organisateur", "organisateur.tel":"contact_organisateur",
+  "organisateur.email":"contact_organisateur", "lien_engagement":"lien_engagement",
+  "modalites_paiement":"modalites_paiement", "remboursement":"remboursement",
+  "directoire_technique":"directoire_technique", "controle_materiel":"controle_materiel",
+  "tenue_epreuves":"tenue_epreuves", "securite":"securite", "restauration":"restauration",
+  "hebergement":"hebergement", "resultats":"resultats", "recompenses":"recompenses"};
+
+// Coche la rubrique quand un champ VIDE recoit du texte ; ne la recoche pas
+// tant que le club ne vide pas le champ (sa decoche est respectee).
+function mentionAuto(avant, apres, cochee){
+  return !cochee && !String(avant || "").trim() && !!String(apres || "").trim();
+}
+
+// Lignes de quotas d'arbitrage a imprimer : la ligne « equipes » seulement
+// s'il y a au moins une epreuve par equipes.
+function lignesArbitrage(epreuves, arb){
+  var l = [arb.individuel];
+  if((epreuves || []).some(function(e){ return e.type === "E"; })) l.push(arb.equipes);
+  return l;
+}
 
 function noteVide(){
   var n = {_format:"note-organisation-lrege", _version:1, _saison:C.saison,
@@ -369,6 +398,15 @@ function init(){
     d.querySelector("input").addEventListener("change", lire);
   });
   TXT.forEach(function(c){ var e=$(c); if(e) e.addEventListener("input", lire); });
+  Object.keys(MENTION_DU_CHAMP).forEach(function(c){
+    var e = $(c); if(!e) return;
+    e.addEventListener("focus", function(){ e._avant = e.value; });
+    e.addEventListener("input", function(){
+      var cle = MENTION_DU_CHAMP[c], box = $("m_" + cle);
+      if(box && mentionAuto(e._avant, e.value, box.checked)){ box.checked = true; lire(); }
+      e._avant = e.value;
+    });
+  });
   ["nb_equipes_engagees","equipes_meme_jour"].forEach(function(c){
     $(c).addEventListener("input", lire); $(c).addEventListener("change", lire);
   });
@@ -598,9 +636,9 @@ function vignettes(){
 }
 
 // ---------------------------------------------------------------------------
-// Apercu — indicatif : la note definitive est editee par la Ligue depuis
-// NotesOrga. Cette mise en page reproduit celle du generateur mais n'en est pas
-// la source ; en cas de doute, c'est la sortie de la Ligue qui fait foi.
+// Note du club — c'est la note que le club imprime et publie. La mise en page
+// suit celle du generateur NotesOrga ; les valeurs reglementaires viennent des
+// constantes injectees depuis regles.py (aucune regle reecrite ici).
 // ---------------------------------------------------------------------------
 function esc(t){ return String(t==null?"":t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 function mm(c){ return !!NOTE.mentions[c]; }
@@ -624,7 +662,7 @@ function apercuHtml(){
   function sec(titre, corps){ if(corps) L.push("<h2>" + (++n) + ". " + titre + "</h2>" + corps); }
   function ul(items){ return items.length ? "<ul>" + items.map(function(x){ return "<li>"+x+"</li>"; }).join("") + "</ul>" : ""; }
   function tbl(head, rows){
-    return "<table><tr>" + head.map(function(h){ return "<th>"+esc(h)+"</th>"; }).join("") + "</tr>" +
+    return "<table><thead><tr>" + head.map(function(h){ return "<th>"+esc(h)+"</th>"; }).join("") + "</tr></thead>" +
       rows.map(function(r){ return "<tr>" + r.map(function(c){ return "<td>"+esc(c)+"</td>"; }).join("") + "</tr>"; }).join("") +
       "</table>";
   }
@@ -671,9 +709,9 @@ function apercuHtml(){
   sec("Engagements", eng);
 
   if(mm("arbitrage")){
-    var arb = [C.arbitrage.individuel, C.arbitrage.equipes,
+    var arb = lignesArbitrage(NOTE.epreuves, C.arbitrage).concat([
                "Niveau requis : <b>" + esc(C.niveau_arbitre_min) + " minimum</b>. Arbitres départementaux avec l'accord de la présidente de la CRA, " + esc(C.presidente_cra) + " (" + esc(C.contact_cra) + ").",
-               "Présence dès le début de la journée de compétition."];
+               "Présence dès le début de la journée de compétition."]);
     sec("Arbitrage", ul(arb));
   }
   if(mm("formule")) sec("Formule de la compétition", "<p>" + esc(C.formule_individuel) + "</p>" +
@@ -708,8 +746,10 @@ function apercuHtml(){
     'body{font-family:Georgia,serif;color:#1a2233;max-width:800px;margin:0 auto;padding:24px;line-height:1.45;font-size:11pt}' +
     '.bandeau{background:#FFF3CD;color:#856404;border:1px solid #F0D48A;border-radius:6px;padding:8px 12px;font-family:system-ui,sans-serif;font-size:9pt;margin-bottom:16px}' +
     '.entete{display:flex;align-items:flex-start;gap:16px}' +
-    '.entete img{max-height:26mm;max-width:55mm;object-fit:contain}.entete .t{flex:1}' +
-    '.entete img.ligue{max-height:20mm;max-width:34mm}' +
+    '.entete{align-items:center}' +
+    '.entete img{max-height:34mm;max-width:70mm;object-fit:contain}.entete .t{flex:1}' +
+    '.entete img.ligue{max-height:16mm;max-width:28mm}' +
+    'thead{display:table-header-group}tr,li{break-inside:avoid}h2{break-after:avoid}' +
     'h1{font-size:18pt;color:#1F3864;margin:0 0 2px}' +
     '.st{color:#6B7A99;font-size:10pt;margin-bottom:18px;border-bottom:2px solid #C9A84C;padding-bottom:10px}' +
     'h2{font-size:12pt;color:#1F3864;margin:20px 0 8px;border-left:4px solid #C9A84C;padding-left:8px}' +
@@ -721,10 +761,7 @@ function apercuHtml(){
     '.partenaires .l{font-size:9pt;color:#6B7A99;margin-bottom:7px;text-transform:uppercase;letter-spacing:1px}' +
     '.partenaires .b{display:flex;flex-wrap:wrap;gap:14px;align-items:center}' +
     '.partenaires img{max-height:16mm;max-width:38mm;object-fit:contain}' +
-    '@media print{.bandeau{display:none}}' +
     '</style></head><body>' +
-    '<div class="bandeau">Aperçu indicatif. La note définitive est éditée par la Ligue ' +
-    'après contrôle : sa mise en page et ses rappels réglementaires peuvent différer.</div>' +
     '<div class="entete">' +
     (NOTE.logos.club ? '<img src="'+NOTE.logos.club+'" alt="">' : '') +
     '<div class="t"><h1>' + esc(NOTE.intitule || "Note d'organisation") + '</h1>' +
@@ -734,11 +771,13 @@ function apercuHtml(){
     L.join("") + band + '</body></html>';
 }
 
-function apercu(){
+function imprimer(){
   var w = window.open("", "_blank");
-  if(!w){ message("Autorisez les fenêtres surgissantes pour afficher l'aperçu."); return; }
+  if(!w){ message("Autorisez les fenêtres surgissantes pour imprimer la note."); return; }
   w.document.write(apercuHtml());
   w.document.close();
+  // laisse aux logos le temps de s'afficher avant la boite d'impression
+  setTimeout(function(){ w.focus(); w.print(); }, 400);
 }
 
 function nomFichier(){
@@ -757,7 +796,7 @@ function enregistrer(){
   a.download = nomFichier();
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
   setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
-  message("Fichier « " + a.download + " » enregistré. Envoyez-le à la Ligue.");
+  message("Fichier « " + a.download + " » enregistré. Vous pouvez l'envoyer à la Ligue pour contrôle (facultatif).");
 }
 
 function reprendre(input){

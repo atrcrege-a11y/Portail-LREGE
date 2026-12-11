@@ -20,9 +20,11 @@ import regles as R
 import formulaire_club as FC
 
 ko = []
+_n = [0]
 
 
 def ok(cond, msg):
+    _n[0] += 1
     if not cond:
         ko.append(msg)
 
@@ -231,7 +233,45 @@ ok(len(G.logos(trop)[1]) == G.MAX_LOGOS_PARTENAIRES,
 # le formulaire club expose bien le nécessaire
 ok('id="f_club"' in HTML and 'id="f_part"' in HTML, "champs de logos absents du formulaire")
 ok("function apercuHtml()" in HTML, "apercu absent du formulaire")
-ok("Aperçu indicatif" in HTML, "l'apercu n'est pas signale comme indicatif")
+# --- 5bis. La sortie du formulaire EST la note du club ----------------------
+# (le club redige et publie sa note ; la Ligue controle, n'edite pas)
+for t in ("Aperçu indicatif", "note définitive", "édite la note", "fait foi",
+          "Envoyez-le à la Ligue."):
+    ok(t not in HTML, "texte « Ligue editrice » encore present : %r" % t)
+ok('onclick="imprimer()">Imprimer / PDF<' in HTML, "bouton Imprimer / PDF absent")
+ok("w.print()" in HTML, "Imprimer / PDF n'ouvre pas la boite d'impression")
+ok("Aperçu de la note" not in HTML, "ancien bouton Apercu encore present")
+ok("facultatif" in HTML, "l'envoi a la Ligue n'est pas presente comme facultatif")
+# table champ -> mention : champs existants, mentions du reglement
+mc = json.loads(re.search(r"var MENTION_DU_CHAMP = (\{.*?\});", HTML, re.S).group(1))
+TXT_JS = json.loads("[" + re.search(r"var TXT = \[(.*?)\];", HTML, re.S).group(1) + "]")
+ok(set(mc) <= set(TXT_JS), "MENTION_DU_CHAMP : champ inconnu %r" % (set(mc) - set(TXT_JS)))
+ok(set(mc.values()) <= set(k for k, _ in R.MENTIONS),
+   "MENTION_DU_CHAMP : mention inconnue %r" % (set(mc.values()) - set(k for k, _ in R.MENTIONS)))
+ok(all(k in mc.values() for k in ("restauration", "resultats", "recompenses", "tenue_epreuves")),
+   "rubriques texte sans cochage automatique")
+if _node_dispo():
+    fns = "\n".join(re.search(r"(function %s\(.*?\n\})\n" % f, HTML, re.S).group(1)
+                    for f in ("mentionAuto", "lignesArbitrage"))
+    arb = C["arbitrage"]
+    script = fns + "\nvar A = " + json.dumps(arb) + ";\nconsole.log(JSON.stringify([" + \
+        "mentionAuto('', 'Buvette', false), mentionAuto('Buv', 'Buvette', false)," + \
+        "mentionAuto('', 'Buvette', true), mentionAuto('', '   ', false)," + \
+        "lignesArbitrage([{type:'I'}], A), lignesArbitrage([{type:'I'},{type:'E'}], A)," + \
+        "lignesArbitrage([], A)]));\n"
+    f = os.path.join(ICI, "_form_fns.js")
+    io.open(f, "w", encoding="utf-8").write(script)
+    rr = subprocess.run(["node", f], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    os.remove(f)
+    ok(rr.returncode == 0, "node (fonctions formulaire) : %s" % rr.stderr[:300])
+    if rr.returncode == 0:
+        v = json.loads(rr.stdout)
+        ok(v[0] is True, "texte saisi dans un champ vide : rubrique non cochee")
+        ok(v[1] is False, "rubrique recochee alors que le club l'avait decochee")
+        ok(v[3] is False, "espaces seuls : rubrique cochee a tort")
+        ok(v[4] == [arb["individuel"]], "ligne equipes imprimee sans epreuve par equipes")
+        ok(v[5] == [arb["individuel"], arb["equipes"]], "ligne equipes absente avec equipes")
+
 
 # --- 6. Logo de la ligue, present d'office -------------------------------
 ll = G.logo_ligue()
@@ -273,4 +313,4 @@ if ko:
     for m in ko:
         print("FAIL :", m)
     sys.exit(1)
-print("formulaire : 47/47 OK")
+print("formulaire : %d/%d OK" % (_n[0], _n[0]))

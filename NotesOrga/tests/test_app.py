@@ -19,9 +19,11 @@ if os.path.exists(A.DATA_FILE):
     os.remove(A.DATA_FILE)
 c = A.app.test_client()
 ko = []
+_n = [0]
 
 
 def ok(cond, msg):
+    _n[0] += 1
     if not cond:
         ko.append(msg)
 
@@ -138,6 +140,35 @@ ok(c.get("/api/notes").get_json() == [], "liste apres suppression")
 # 10. ecriture atomique : pas de .tmp residuel
 ok(not os.path.exists(A.DATA_FILE + ".tmp"), "fichier .tmp residuel")
 
+# 11. Remarques au club : ecarts puis points a verifier, sans code ni info
+import remarques as RQ
+mauvaise = note_conforme()
+mauvaise["cloture_annoncee"] = None
+mauvaise["epreuves"][0]["appel"] = "08:00"
+anos = R.controler(mauvaise)
+codes = set(a["code"] for a in anos)
+r = c.post("/api/remarques", json=mauvaise)
+ok(r.status_code == 200, "POST /api/remarques : %s" % r.status_code)
+txt = r.get_json()["texte"]
+ok("Écarts au règlement" in txt, "remarques : rubrique des ecarts absente")
+ok(txt.index("Écarts au règlement") < txt.index("Points à vérifier")
+   if "Points à vérifier" in txt else True, "remarques : ecarts pas en premier")
+ok(not any(cd in txt for cd in codes), "remarques : code interne visible %r" % sorted(codes))
+infos = [a["message"] for a in anos if a["niveau"] == R.INFO]
+ok(not any(m in txt for m in infos), "remarques : une information est reprise")
+bloq = [a["message"] for a in anos if a["niveau"] == R.BLOQUANT]
+ok(bloq and all(m in txt for m in bloq), "remarques : un ecart manque")
+ok("p. 9" in txt and "p. 7" in txt, "remarques : reference cloture/horaires sans page")
+ok(R.SOURCE in txt, "remarques : reglement de reference non cite")
+r = c.post("/api/remarques?format=pdf", json=mauvaise)
+ok(r.status_code == 200 and r.data[:4] == b"%PDF", "remarques PDF : %s" % r.status_code)
+ok("Aucune remarque" in RQ.en_texte(note_conforme(), anomalies=[]),
+   "remarques : note sans anomalie")
+ok(c.get("/api/remarques/inexistante").status_code == 404, "remarques : 404 attendu")
+ok(all(RQ.reference(ref) != ref for ref in (R.REF_CLOTURE, R.REF_HORS_DELAI, R.REF_NIVEAU,
+       R.REF_MONTANTS, R.REF_MONTANTS_HD, R.REF_HORAIRES, R.REF_FORMULES)),
+   "remarques : reference sans section du reglement")
+
 for f in (A.DATA_FILE, PDF_TEST):
     if os.path.exists(f):
         os.remove(f)
@@ -146,4 +177,4 @@ if ko:
     for m in ko:
         print("FAIL :", m)
     sys.exit(1)
-print("smoke : 34/34 OK")
+print("smoke : %d/%d OK" % (_n[0], _n[0]))
