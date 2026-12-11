@@ -115,12 +115,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--bleu2);outline-o
 .chk input{width:auto;margin-top:3px}
 .chk label{text-transform:none;font-size:.84rem;font-weight:400;color:var(--txt);letter-spacing:0}
 .mentions{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:2px}
-.lr{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.dn{display:inline-flex;white-space:nowrap;flex-shrink:0;font-size:.7rem;align-items:center;gap:4px;font-weight:600;text-transform:none;
- letter-spacing:0;color:var(--bleu2);cursor:pointer}
-.dn input{width:auto;margin:0}
-.chk input:disabled+label{color:var(--txt)}
-.chk .base{color:var(--txt2);font-size:.72rem}
+.dn{display:block;font-size:.72rem;font-weight:400;text-transform:none;letter-spacing:0;color:var(--txt2);margin-top:2px;cursor:pointer}
+.dn input{width:auto;margin:0 5px 0 0;vertical-align:-2px}
+.dn.obl{cursor:default}
+.dn .base{color:var(--txt2);opacity:.85}
 .vign{border:1px solid var(--gris2);border-radius:8px;padding:8px;text-align:center;
  background:var(--blanc);width:150px}
 .vign img{max-width:100%;max-height:60px;object-fit:contain;display:block;margin:0 auto 6px}
@@ -158,7 +156,9 @@ td select{min-width:100px}
 <div class="intro">
   <b>Comment ça marche</b>
   <ol>
-    <li>Remplissez les rubriques ci-dessous. Les valeurs du règlement (tarifs, horaires
+    <li>Remplissez les rubriques ci-dessous. Sous chaque champ, la case <b>« dans la note »</b>
+        indique s'il sera écrit dans votre note : elle se coche d'elle-même dès que vous écrivez
+        et vous pouvez la décocher ; les rubriques obligatoires sont grisées. Les valeurs du règlement (tarifs, horaires
         planchers, dates d'engagement) sont rappelées et pré-remplies sous chaque champ.</li>
     <li>Cliquez sur <b>Enregistrer le fichier</b> : un fichier <code>.json</code> est
         téléchargé sur votre ordinateur (il vous permet de reprendre la saisie).</li>
@@ -245,16 +245,7 @@ td select{min-width:100px}
 </section>
 
 <section>
-  <h2>6 · Rubriques obligatoires</h2>
-  <div class="mentions" id="mentions"></div>
-  <div class="hint" style="margin-top:8px">Imposées par le règlement ou par la Ligue : elles figurent toujours
-    dans la note. Les autres rubriques se choisissent avec la case
-    <b>« dans la note »</b> placée à côté de chaque champ ; elle se coche d'elle-même dès que
-    vous écrivez, et vous pouvez la décocher.</div>
-</section>
-
-<section>
-  <h2>7 · Logos</h2>
+  <h2>6 · Logos</h2>
   <div class="grid">
     <div class="f"><label>Logo du club (en-tête)</label>
       <input type="file" id="f_club" accept="image/png,image/jpeg,image/webp" onchange="chargerLogo(this,'club')">
@@ -270,7 +261,7 @@ td select{min-width:100px}
 </section>
 
 <section>
-  <h2>8 · Textes de votre note</h2>
+  <h2>7 · Textes de votre note</h2>
   <div class="grid">
     <div class="f"><label>Directoire technique</label><textarea id="directoire_technique"></textarea></div>
     <div class="f"><label>Contrôle du matériel</label><textarea id="controle_materiel"></textarea></div>
@@ -319,6 +310,16 @@ var MENTION_DU_CHAMP = {"lieu.acces":"acces_parking", "lien_engagement":"lien_en
   "directoire_technique":"directoire_technique", "controle_materiel":"controle_materiel",
   "tenue_epreuves":"tenue_epreuves", "securite":"securite", "restauration":"restauration",
   "hebergement":"hebergement", "resultats":"resultats", "recompenses":"recompenses"};
+
+// Element sous lequel s'affiche chaque rubrique obligatoire.
+var ANCRE_OBLIGATOIRE = {"lieu_adresse":"lieu.adresse", "contact_organisateur":"organisateur.contact",
+  "horaires":"tb", "tarifs":"tb", "hors_delai_helloasso":"hors_delai_annonce",
+  "rappel_absence":"hors_delai_annonce", "formule":"formule_equipes", "arbitrage":"formule_equipes"};
+// Intitule court affiche sous le champ (le detail et la base sont en infobulle).
+var COURT_OBLIGATOIRE = {"lieu_adresse":"adresse", "contact_organisateur":"responsable, téléphone, courriel",
+  "horaires":"horaires appel / scratch / début", "tarifs":"droits d'engagement",
+  "hors_delai_helloasso":"hors délai ×3 sur HelloAsso", "rappel_absence":"frais dus en cas d'absence",
+  "formule":"formule de la compétition", "arbitrage":"obligations d'arbitrage et contact CRA"};
 
 // Champ qui porte la case d'une rubrique facultative (le premier de la table).
 function champDeMention(cle){
@@ -409,29 +410,21 @@ function init(){
     o.value = t.cle; o.textContent = t.libelle;
     s.appendChild(o);
   });
-  // Rubriques obligatoires : listees en section 6, cochees et non decochables.
-  // Les autres : case « dans la note » a cote du (premier) champ qui les remplit.
-  var m = $("mentions");
+  // Case « dans la note » SOUS le champ concerne, a la place des textes
+  // d'aide. Rubriques obligatoires : cochees, grisees, non decochables.
   C.mentions.forEach(function(x){
-    if(x.obligatoire){
-      var d = document.createElement("div");
-      d.className = "chk";
-      d.innerHTML = '<input type="checkbox" id="m_'+x.cle+'" checked disabled>' +
-        '<label for="m_'+x.cle+'">'+x.libelle+' <span class="base">— '+x.base+'</span></label>';
-      m.appendChild(d);
-      return;
-    }
-    var champ = champDeMention(x.cle), e = champ && $(champ);
-    var lab = e && e.parentNode.querySelector("label");
-    if(!lab) return;
+    var ancre = x.obligatoire ? ANCRE_OBLIGATOIRE[x.cle] : champDeMention(x.cle);
+    var e = ancre && $(ancre);
+    if(!e) return;
+    var bloc = e.closest(".f") || e.closest("section");
     var s = document.createElement("label");
-    s.className = "dn no-print"; s.title = "Rubrique « " + x.libelle + " » écrite dans la note";
-    s.innerHTML = '<input type="checkbox" id="m_'+x.cle+'"> dans la note';
-    var ligne = document.createElement("div");
-    ligne.className = "lr";
-    lab.parentNode.insertBefore(ligne, lab);
-    ligne.appendChild(lab); ligne.appendChild(s);
-    s.querySelector("input").addEventListener("change", lire);
+    s.className = "dn no-print" + (x.obligatoire ? " obl" : "");
+    s.title = x.libelle + (x.obligatoire ? " — obligatoire : " + x.base : "");
+    s.innerHTML = '<input type="checkbox" id="m_'+x.cle+'"' + (x.obligatoire ? ' checked disabled' : '') + '>' +
+      (x.obligatoire ? 'dans la note, <b>obligatoire</b> : ' + (COURT_OBLIGATOIRE[x.cle] || x.libelle)
+       : 'dans la note');
+    bloc.appendChild(s);
+    if(!x.obligatoire) s.querySelector("input").addEventListener("change", lire);
   });
   TXT.forEach(function(c){ var e=$(c); if(e) e.addEventListener("input", lire); });
   Object.keys(MENTION_DU_CHAMP).forEach(function(c){

@@ -260,6 +260,11 @@ ok({"lieu_adresse", "contact_organisateur"} <= OBL, "adresse / contact non oblig
 ok(all(x["obligatoire"] == (x["cle"] in OBL) and (not x["obligatoire"] or x["base"])
        for x in C["mentions"]), "drapeau / base des mentions obligatoires mal injectes")
 ok("checked disabled" in HTML, "rubriques obligatoires decochables")
+anc = json.loads(re.search(r"var ANCRE_OBLIGATOIRE = (\{.*?\});", HTML, re.S).group(1))
+ok(set(anc) == OBL, "rubrique obligatoire sans emplacement sous un champ : %r" % (OBL ^ set(anc)))
+ok(all('id="%s"' % v in HTML for v in list(anc.values()) + list(mc)),
+   "case « dans la note » rattachee a un champ inexistant")
+ok("Rubriques obligatoires</h2>" not in HTML, "section separee des rubriques encore presente")
 ok("6 · Ce qui figurera dans la note" not in HTML, "ancienne liste des rubriques encore presente")
 if _node_dispo():
     script = (re.search(r"(function forcerObligatoires\(.*?\n\})\n", HTML, re.S).group(1) +

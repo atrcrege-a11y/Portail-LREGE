@@ -140,10 +140,10 @@ remarques (bouton « Remarques au club », `remarques.py`). Le formulaire n'est 
 pour produire la note : son bouton **Imprimer / PDF** sort la note du club, à publier telle
 quelle ; le `.json` sert à reprendre la saisie et, si le club le souhaite, au contrôle.
 
-Chaque rubrique facultative a sa case **« dans la note »** à côté du champ qui la remplit
+Chaque rubrique a sa case **« dans la note »** SOUS le champ qui la remplit, à la place des textes d'aide
 (`MENTION_DU_CHAMP`, `champDeMention`). Les rubriques imposées par le règlement
 (`regles.MENTIONS_OBLIGATOIRES` : horaires, formule, arbitrage, tarifs, rappel des frais dus
-en cas d'absence, hors délai HelloAsso ; plus, par **choix de la Ligue hors règlement** (décision ATR du 11/12/2026), adresse de la salle et contact du responsable) sont listées en section 6, cochées et non
+en cas d'absence, hors délai HelloAsso ; plus, par **choix de la Ligue hors règlement** (décision ATR du 11/12/2026), adresse de la salle et contact du responsable) sont affichées sous leur champ (`ANCRE_OBLIGATOIRE`), cochées, grisées et non
 décochables ; `forcerObligatoires` les rétablit aussi dans un ancien `.json`.
 Une rubrique (mention) se coche d'elle-même quand le club saisit du texte dans un champ vide
 (`MENTION_DU_CHAMP`, `mentionAuto`) ; une décoche du club est respectée. La ligne de quotas
