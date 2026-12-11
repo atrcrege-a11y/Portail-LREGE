@@ -692,10 +692,12 @@ function supprimer(){
 function remarques(){
   if(!NOTE) return;
   lire();
+  // fenetre ouverte DANS le clic (sinon bloquee comme fenetre surgissante),
+  // remplie au retour du serveur
+  var w = window.open("", "_blank");
+  if(!w){ toast("Autorisez les fenêtres surgissantes"); return; }
   fetch("/api/remarques", {method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify(NOTE)}).then(function(r){return r.json();}).then(function(x){
-      var w = window.open("", "_blank");
-      if(!w){ toast("Autorisez les fenêtres surgissantes"); return; }
       var esc = function(t){ return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;"); };
       w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8">' +
         '<title>Remarques au club</title><style>body{font-family:system-ui,sans-serif;margin:20px;color:#1a2233}' +
