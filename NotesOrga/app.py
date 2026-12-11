@@ -11,6 +11,7 @@ import regles as R
 import generateur as G
 import importateur as I
 import formulaire_club as FC
+import remarques as RQ
 
 app = Flask(__name__)
 PORT = 5007
@@ -230,6 +231,25 @@ def export_pdf(nid):
     return send_file(io.BytesIO(data), mimetype="application/pdf",
                      as_attachment=True,
                      download_name="note_organisation_%s.pdf" % _slug(n))
+
+
+@app.route("/api/remarques", methods=["POST"])
+@app.route("/api/remarques/<nid>")
+def api_remarques(nid=None):
+    """Remarques au club : ?format=txt (defaut, JSON {texte}) ou ?format=pdf.
+    A la volee (POST, note dans le corps) ou pour une note enregistree."""
+    n = _note_du_corps_ou_base(nid)
+    if n is None:
+        return jsonify({"erreur": "note introuvable"}), 404
+    if request.args.get("format") == "pdf":
+        try:
+            data = RQ.en_pdf(n)
+        except ImportError:
+            return jsonify({"erreur": "reportlab non installe : pip install reportlab"}), 500
+        return send_file(io.BytesIO(data), mimetype="application/pdf",
+                         as_attachment=True,
+                         download_name="remarques_au_club_%s.pdf" % _slug(n))
+    return jsonify({"texte": RQ.en_texte(n)})
 
 
 @app.route("/api/formulaire-club")

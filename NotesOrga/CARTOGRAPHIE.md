@@ -21,13 +21,14 @@ règlement ne tranche pas est remonté comme avertissement, jamais résolu silen
 | `regles.py` | ~550 | Constantes du règlement + `controler(note)` → liste d'anomalies |
 | `generateur.py` | ~330 | `construire()` → structure de la note ; rendus `en_markdown` / `en_html` / `en_pdf` |
 | `formulaire_club.py` | ~430 | Génère le formulaire autonome diffusé aux clubs (HTML unique, hors ligne) |
+| `remarques.py` | ~170 | « Remarques au club » : `construire` / `en_texte` / `en_pdf` à partir de `regles.controler` |
 | `importateur.py` | ~330 | `extraire()` PDF/DOCX + `detecter()` → champs détectés avec extrait source |
 | `app.py` | ~230 | Flask 5007, persistance JSON atomique, routes API |
 | `templates/index.html` | ~700 | Interface : formulaire + panneau de contrôle temps réel |
 | `tests/test_regles.py` | 25 cas | Moteur de règles — `python tests/test_regles.py` |
-| `tests/test_app.py` | 34 assertions | Bout-en-bout Flask + PDF — `python tests/test_app.py` |
-| `tests/test_import.py` | 45 assertions | Import PDF et DOCX sur fixtures générées — `python tests/test_import.py` |
-| `tests/test_formulaire.py` | 47 assertions | Formulaire club + **comparaison JS/Python des dates sur 730 jours** — `python tests/test_formulaire.py` |
+| `tests/test_app.py` | 49 assertions | Bout-en-bout Flask + PDF + remarques au club — `python tests/test_app.py` |
+| `tests/test_import.py` | 83 assertions | Import PDF et DOCX sur fixtures générées — `python tests/test_import.py` |
+| `tests/test_formulaire.py` | 69 assertions | Formulaire club + **comparaison JS/Python des dates sur 730 jours** — `python tests/test_formulaire.py` |
 | `static/logo_lrege.png` | — | Logo LREGE apposé d'office sur toute note — **remplacer ce fichier suffit** |
 | `static/logo_lrege_negatif.png` | — | Version blanc sur fond noir, non utilisée — conservée pour mémoire |
 | `data/notes.json` | — | Notes enregistrées (écriture atomique `.tmp` + `os.replace`) |
@@ -94,6 +95,7 @@ un second l'annule, un compteur à zéro est désactivé.
 | `/api/export/md/<id>` | GET | Markdown |
 | `/api/export/pdf/<id>` | GET | PDF reportlab |
 | `/api/importer` | POST | Fichier PDF/DOCX → détections + texte source ; fichier **.json** du formulaire club → note complète, sans détection |
+| `/api/remarques` / `/api/remarques/<id>` | POST / GET | Remarques au club : `{texte}` à copier, ou PDF avec `?format=pdf` |
 | `/api/formulaire-club` | GET | Télécharge le formulaire autonome à diffuser aux clubs |
 
 ## 6. Import assisté
@@ -127,8 +129,19 @@ saisie reste manuelle. Aucun OCR n'est embarqué.
 ## 7. Formulaire club
 
 Un seul fichier HTML, généré par `formulaire_club.py`, ouvrable hors ligne par le club :
-ni compte, ni installation, ni requête réseau (vérifié par test). Le club remplit, enregistre
-un `.json`, l'envoie à la Ligue ; l'ATR le dépose dans NotesOrga par le même bouton d'import.
+ni compte, ni installation, ni requête réseau (vérifié par test). **Usage facultatif.**
+
+Processus (décision du 11/12/2026) : **le club rédige et publie lui-même sa note** ; la Ligue
+n'est pas un passage obligé et n'édite pas la note. Le club la transmet ; l'ATR la contrôle
+(import PDF/DOCX, ou `.json` du formulaire par le même bouton d'import) et renvoie ses
+remarques (bouton « Remarques au club », `remarques.py`). Le formulaire n'est qu'un outil
+pour produire la note : son bouton **Imprimer / PDF** sort la note du club, à publier telle
+quelle ; le `.json` sert à reprendre la saisie et, si le club le souhaite, au contrôle.
+
+Une rubrique (mention) se coche d'elle-même quand le club saisit du texte dans un champ vide
+(`MENTION_DU_CHAMP`, `mentionAuto`) ; une décoche du club est respectée. La ligne de quotas
+« équipes » n'est imprimée que s'il y a une épreuve par équipes (`lignesArbitrage`). Ces deux
+fonctions sont testées sous node par `tests/test_formulaire.py`.
 
 **Le formulaire aide à la saisie mais ne juge pas.** Il affiche et pré-remplit les valeurs du
 règlement (tarif de la catégorie, horaires planchers, dates d'engagement, niveau d'inscription)
@@ -167,12 +180,20 @@ Source actuelle : copie de `SYNESC/static/logo_lrege_excel.png` (version positiv
 blanc, **115 × 80 px**). À 20 mm de haut cela fait environ 100 dpi — correct à l'écran, juste
 pour l'impression. Un fichier de meilleure définition déposé au même chemin corrige tout.
 
-### Aperçu côté club
+### Note du club (Imprimer / PDF)
 
-Le formulaire embarque un aperçu (`apercuHtml()`) qui reproduit la mise en page du
-générateur. **C'est une duplication de présentation, assumée et signalée** : l'aperçu porte
-un bandeau « Aperçu indicatif — la note définitive est éditée par la Ligue ». Aucune règle
-n'y est évaluée ; en cas d'écart de rendu, c'est la sortie de `generateur.py` qui fait foi.
+`apercuHtml()` produit **la note du club** (plus de bandeau « indicatif ») : logo du club mis
+en avant à gauche, logo LREGE plus petit à droite, en-têtes de tableau répétés à chaque page.
+Sa mise en page reprend celle de `generateur.py` (duplication de présentation, assumée) ;
+aucune règle n'y est évaluée, les valeurs réglementaires viennent des constantes injectées.
+
+### Remarques au club
+
+`remarques.py` reformule le résultat de `regles.controler` pour le club : écarts au règlement,
+puis points à vérifier, une phrase par point avec la section et la page du règlement 2026-2027
+V2 (`SECTIONS`), sans code interne ni niveau « information ». Doublons exacts fusionnés.
+L'ATR relit le texte avant envoi : une erreur de lecture de l'import produit une remarque
+fausse (ex. niveau d'engagement non reconnu).
 
 **La seule règle recopiée en JavaScript** est le calcul des dates d'engagement
 (`datesEngagement`). Elle est croisée avec `regles.dates_cloture` sur 730 jours par
