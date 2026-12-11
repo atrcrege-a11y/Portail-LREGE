@@ -81,7 +81,7 @@ un second l'annule, un compteur à zéro est désactivé.
 | C30 | avertissement | La date annoncée en clôture est en réalité le lundi d'ouverture extranet |
 | C31 | avertissement | Date d'ouverture extranet annoncée ≠ lundi précédant la compétition |
 | C32 | bloquant | Quotas d'arbitrage **annoncés** (lus par l'import, `arbitrage_annonce`) ≠ barème p.6 (`arbitres_dus_individuel` / `arbitres_dus_equipes`) ; ER1, ER1-H2036, ER2, autres ER, Championnat Grand Est seulement (les EN suivent le barème FFE) |
-| C33 | avertissement | Quotas rapportés à la durée de la compétition au lieu de « par arme et par journée » |
+| C33 | avertissement | Quotas rapportés à la durée de la compétition au lieu de « par arme et par journée » (compétition sur plusieurs jours seulement) |
 
 ## 5. Routes
 

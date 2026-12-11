@@ -398,7 +398,7 @@ def _quota_conforme(arbitres, seuil, dus):
 TYPES_QUOTAS_LREGE = ("ER1", "ER1-H2036", "ER2", "ER-autre", "Championnat-Grand-Est")
 
 
-def controler_quotas(q, type_epreuve=None):
+def controler_quotas(q, type_epreuve=None, plusieurs_jours=True):
     """C32 / C33 : quotas d'arbitrage ANNONCES dans la note (lus par l'import)
     face au bareme du reglement (arbitres_dus_individuel / _equipes, p.6).
     Rien a controler si la note n'en annonce pas (formulaire club, generateur :
@@ -420,7 +420,8 @@ def controler_quotas(q, type_epreuve=None):
                      "plus → 2 arbitres (vétérans compris) ; par équipes : 1 ou 2 équipes → "
                      "1 arbitre, 3 ou 4 → 2, 5 ou 6 → 3, et ainsi de suite."
                      % " ; ".join(faux), REF_ARBITRAGE, "arbitrage_annonce"))
-    if q.get("base") == "competition":
+    # sur une seule journee, « duree de la competition » = la journee : rien a dire
+    if q.get("base") == "competition" and plusieurs_jours:
         an.append(_a("C33", AVERTISSEMENT,
                      "Les quotas d'arbitrage semblent rapportés à la durée de la compétition ; "
                      "le règlement les calcule par arme et par journée. Préciser la base de "
@@ -676,7 +677,9 @@ def controler(note):
                      "(calcul par arme et par journée, niveau %s minimum, présence dès "
                      "le début de la journée)." % NIVEAU_ARBITRE_MIN,
                      REF_ARBITRAGE, "mentions.arbitrage"))
-    an.extend(controler_quotas(note.get("arbitrage_annonce"), note.get("type_epreuve")))
+    an.extend(controler_quotas(note.get("arbitrage_annonce"), note.get("type_epreuve"),
+                               plusieurs_jours=bool(note.get("date_fin")) and
+                               note.get("date_fin") != note.get("date_debut")))
 
     # --- Mentions ---------------------------------------------------------
     m = note.get("mentions") or {}

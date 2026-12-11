@@ -391,9 +391,15 @@ def test_quotas_arbitrage_annonces():
     assert _codes_quotas({"individuel": [[1, 4], [2, 9], [3, 15]], "equipes": [], "base": None}) == ["C32"]
     # equipes : 2 arbitres des 2 equipes -> ecart
     assert _codes_quotas({"individuel": [], "equipes": [[2, 2]], "base": None}) == ["C32"]
-    # base « duree de la competition » -> a verifier, seule
-    assert _codes_quotas({"individuel": [[1, 4], [2, 9]], "equipes": [],
-                          "base": "competition"}) == ["C33"]
+    # base « duree de la competition » sur plusieurs jours -> a verifier, seule ;
+    # sur une seule journee, sans objet
+    q = {"individuel": [[1, 4], [2, 9]], "equipes": [], "base": "competition"}
+    n = dict(note_conforme(), arbitrage_annonce=q)
+    n["date_fin"] = n["date_debut"]
+    un_jour = [a["code"] for a in R.controler(n) if a["code"] in ("C32", "C33")]
+    n["date_fin"] = (datetime.date.fromisoformat(n["date_debut"]) + datetime.timedelta(days=1)).isoformat()
+    deux_jours = [a["code"] for a in R.controler(n) if a["code"] in ("C32", "C33")]
+    assert un_jour == [] and deux_jours == ["C33"], (un_jour, deux_jours)
     # note sans quotas lus (formulaire club, saisie) : aucun controle C32/C33
     assert _codes_quotas(None) == []
     # epreuve nationale : bareme FFE, hors champ du reglement regional
