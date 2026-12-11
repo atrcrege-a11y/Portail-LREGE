@@ -102,7 +102,8 @@ def referentiel():
     return jsonify({
         "saison": R.SAISON, "source": R.SOURCE,
         "types": [{"cle": k, "libelle": R.LIBELLES_TYPE.get(k, k),
-                   "niveau": v} for k, v in R.NIVEAU_ENGAGEMENT.items()],
+                   "niveau": v, "propose": k in R.TYPES_PROPOSES}
+                  for k, v in R.NIVEAU_ENGAGEMENT.items()],
         "categories": list(R.TARIFS.keys()), "categories_lib": R.CATEGORIES_LIB,
         "tarifs": R.TARIFS, "tarifs_hors_delai": R.TARIFS_HORS_DELAI,
         "planchers": R.PLANCHERS,

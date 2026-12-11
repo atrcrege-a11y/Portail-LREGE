@@ -54,7 +54,7 @@ ok(C.get("tarifs") == R.TARIFS, "tarifs non injectes depuis regles.py")
 ok(C.get("planchers") == R.PLANCHERS, "planchers non injectes depuis regles.py")
 ok(C.get("delai_samedi") == R.DELAI_SAMEDI and C.get("delai_dimanche") == R.DELAI_DIMANCHE,
    "delais non injectes depuis regles.py")
-ok(len(C.get("types", [])) == len(R.NIVEAU_ENGAGEMENT), "types d'epreuve incomplets")
+ok([t["cle"] for t in C.get("types", [])] == list(R.TYPES_PROPOSES), "types d'epreuve du formulaire")
 ok(len(C.get("mentions", [])) == len(R.MENTIONS), "mentions incompletes")
 
 # --- 3. datesEngagement (JS) == dates_cloture (Python) --------------------
@@ -342,6 +342,9 @@ ok(C["categories_lib"].get("Veterans") == "Vétérans" and "Veterans" in C["cate
    "libelle Vétérans / cle Veterans")
 ok(C["tarifs_hors_delai"].get("M13") == {"individuel": 30, "equipes": 90},
    "hors delai M13 non prerempli : %r" % C["tarifs_hors_delai"].get("M13"))
+ok([t["cle"] for t in C["types"]] == ["ER1", "ER1-H2036", "ER2", "Championnat-Grand-Est"],
+   "types proposes au club : %r" % [t["cle"] for t in C["types"]])
+ok('value="EN"' not in HTML, "type national encore propose au club")
 ok("Les engagements sont pris" not in HTML, "ancienne phrase « engagements pris par le club »")
 ok(C["phrase_engagement"]["club"] == R.phrase_engagement("club"), "phrase d'engagement non injectee")
 ok('id="nb_equipes_engagees"' not in HTML and 'id="equipes_meme_jour"' not in HTML,

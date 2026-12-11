@@ -37,6 +37,10 @@ r = c.get("/api/referentiel")
 ref = r.get_json()
 ok(r.status_code == 200, "referentiel KO")
 ok(len(ref["types"]) == 22, "referentiel : %d types" % len(ref["types"]))
+ok([t["cle"] for t in ref["types"] if t["propose"]] == ["ER1", "ER1-H2036", "ER2", "Championnat-Grand-Est"],
+   "types proposes : %r" % [t["cle"] for t in ref["types"] if t["propose"]])
+ok("typeHorsListe(NOTE.type_epreuve)" in c.get("/").get_data(as_text=True),
+   "une note d'un type hors liste perdrait son type a l'affichage")
 ok(ref["tarifs"]["M15"]["individuel"] == 10, "referentiel tarif M15")
 
 # 3. dates reglementaires

@@ -34,8 +34,8 @@ def constantes():
         "saison": R.SAISON,
         "source": R.SOURCE,
         "genere_le": datetime.now().strftime("%d/%m/%Y"),
-        "types": [{"cle": k, "libelle": R.LIBELLES_TYPE.get(k, k), "niveau": v}
-                  for k, v in R.NIVEAU_ENGAGEMENT.items()],
+        "types": [{"cle": k, "libelle": R.LIBELLES_TYPE.get(k, k),
+                   "niveau": R.NIVEAU_ENGAGEMENT[k]} for k in R.TYPES_PROPOSES],
         "categories": list(R.TARIFS.keys()),
         "categories_lib": R.CATEGORIES_LIB,
         "phrase_engagement": {"club": R.phrase_engagement("club"),

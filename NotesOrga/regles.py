@@ -424,6 +424,12 @@ def _quota_conforme(arbitres, seuil, dus):
 # Epreuves auxquelles s'applique le bareme d'arbitrage du reglement regional
 # (I.B.4, p.6). Les epreuves nationales suivent le reglement FFE de l'arbitrage
 # (ex. veterans fleuret/sabre : 1 arbitre des 3 tireurs) : pas de C32.
+# Types proposes dans les listes (formulaire club et interface NotesOrga),
+# decision ATR du 11/12/2026 : epreuves regionales 1 et 2, H2036 et
+# championnat regional. NIVEAU_ENGAGEMENT reste complet : une note d'un autre
+# type reste lisible et controlee, mais ce type n'est plus propose.
+TYPES_PROPOSES = ("ER1", "ER1-H2036", "ER2", "Championnat-Grand-Est")
+
 TYPES_QUOTAS_LREGE = ("ER1", "ER1-H2036", "ER2", "ER-autre", "Championnat-Grand-Est")
 
 

@@ -383,6 +383,7 @@ function init(){
     $("src").textContent = "Saison " + ref.saison + " — " + ref.source;
     var s = $("type_epreuve");
     ref.types.forEach(function(t){
+      if(!t.propose) return;      // liste restreinte (decision ATR 11/12/2026)
       var o = document.createElement("option");
       o.value = t.cle; o.textContent = t.libelle + "  (" + (t.niveau==="club"?"club":"Ligue") + ")";
       s.appendChild(o);
@@ -437,12 +438,24 @@ function ouvrir(id){
   });
 }
 
+// Une note existante d'un type qui n'est plus propose garde son type :
+// option ajoutee a la volee, marquee « hors liste ».
+function typeHorsListe(cle){
+  var s = $("type_epreuve");
+  if(!cle || [].some.call(s.options, function(o){ return o.value === cle; })) return;
+  var t = REF.types.filter(function(x){ return x.cle === cle; })[0];
+  var o = document.createElement("option");
+  o.value = cle; o.textContent = (t ? t.libelle : cle) + "  (hors liste)";
+  s.appendChild(o);
+}
+
 function afficher(){
   $("accueil").style.display = "none";
   $("main").style.display = "block";
   $("btnSave").disabled = false;
   ["bAp","bPdf","bMd","bDel"].forEach(function(b){ $(b).disabled = !NOTE.id; });
   $("bAp").disabled = false;
+  typeHorsListe(NOTE.type_epreuve);
   CHAMPS_TXT.forEach(function(c){ var e=$(c); if(e) e.value = get(NOTE,c); });
   CHAMPS_CHK.forEach(function(c){ $(c).checked = !!NOTE[c]; });
   $("nb_equipes_engagees").value = NOTE.nb_equipes_engagees || "";
