@@ -391,6 +391,39 @@ v = _det_l(["Samedi 7 novembre 2026",
             "Les engagements seront à régler au plus tard le mercredi 28 octobre 2026."])
 ok("cloture_annoncee" not in v, "phrase de paiement lue comme cloture : %r" % v.get("cloture_annoncee"))
 
+# Niveau d'engagement : « se feront par les clubs » ; deduction depuis
+# « enregistrees en ligne sur le serveur de la FFE » (a verifier) ; jamais
+# sur une phrase de paiement
+def _dets(lignes):
+    return {d["champ"]: d for d in I.detecter({"source": "pdf", "texte": "\n".join(lignes),
+                                               "tableaux": [], "lignes": list(lignes)})["detections"]}
+d = _dets(["Les engagements pour l'épreuve régionale se feront par les clubs sur extranet au plus tard le",
+           "Mercredi 4 novembre 2026 à 23h59."])
+ok(d.get("niveau_engagement", {}).get("valeur") == "club"
+   and not d["niveau_engagement"]["a_verifier"], "« se feront par les clubs » : %r" % d.get("niveau_engagement"))
+d = _dets(["Inscriptions : Elles doivent être enregistrées en ligne sur le serveur de la FFE avant le",
+           "mercredi 11 novembre 2026 à 23H59."])
+ok(d.get("niveau_engagement", {}).get("valeur") == "club" and d["niveau_engagement"]["a_verifier"],
+   "serveur FFE -> club a verifier : %r" % d.get("niveau_engagement"))
+d = _dets(["Enregistrement des inscriptions en ligne sur le serveur de la FFE jusqu’au mercredi 30"])
+ok(d.get("niveau_engagement", {}).get("valeur") == "club",
+   "« Enregistrement des inscriptions en ligne » : %r" % d.get("niveau_engagement"))
+d = _dets(["Les engagements seront réglés par les clubs au pointage.",
+           "Résultats en ligne sur le site de la FFE."])
+ok("niveau_engagement" not in d, "paiement / resultats lus comme niveau : %r" % d.get("niveau_engagement"))
+
+# Club organisateur : « Organisé par le Cercle des Armes de X », « Organisateur : »
+d = _dets(["15 Novembre à Exempleville", "Organisé par le Cercle des Armes d'Exempleville",
+           "Le lieu de compétition :"])
+ok(d.get("organisateur.club", {}).get("valeur") == "Cercle des Armes d'Exempleville",
+   "« Organisé par le Cercle des Armes » : %r" % d.get("organisateur.club"))
+d = _dets(["1. Organisateur : Société d’Escrime d’Exempleville", "Mail : contact@club-exemple.fr"])
+ok(d.get("organisateur.club", {}).get("valeur") == "Société d’Escrime d’Exempleville",
+   "« Organisateur : » : %r" % d.get("organisateur.club"))
+d = _dets(["Organisé par la Ligue Régionale d'Escrime du Grand Est",
+           "Organisation : Jean DUPONT", "Organise"])
+ok("organisateur.club" not in d, "ligue / personne prise pour le club : %r" % d.get("organisateur.club"))
+
 # --- 6. Route /api/importer ----------------------------------------------
 import app as A
 A.DATA_FILE = os.path.join(ICI, "notes_import_test.json")

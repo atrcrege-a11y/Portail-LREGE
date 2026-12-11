@@ -362,7 +362,13 @@ def _det(champ, libelle, valeur, extrait_src, note="", a_verifier=False):
 A_VERIFIER = "À vérifier : lecture déduite de la mise en page."
 RE_CLUB = re.compile(
     r"^(?:(?:cercle|club|societe|academie|association|amicale|union|salle d'armes)\b"
-    r".{0,40}\bescrime\b.*|escrime\s+club\b.*|.{0,30}\bescrime\s+club\b.*)$")
+    r".{0,40}\b(?:escrime|armes)\b.*|escrime\s+club\b.*|.{0,30}\bescrime\s+club\b.*)$")
+# « Organise par le Cercle des Armes de X », « 1. Organisateur : Societe d'Escrime de X »
+RE_ORGANISE = re.compile(
+    r"^\s*(?:\d+\s*[.)]\s*)?organis\w*\s*(?:par|:)\s*(?:(?:le|la|les)\s+|l['’]\s*)?"
+    r"(.{3,70}?)\s*[.;]?\s*$", re.I)
+RE_MOT_CLUB = re.compile(r"\b(?:cercle|club|societe|academie|association|amicale|union|"
+                         r"escrime|armes|ce|se|ae)\b")
 RE_SALLE = re.compile(r"^(?:salle|gymnase|complexe|halle|palais des sports|dojo|"
                       r"centre sportif|espace)\b")
 RE_NOM = re.compile(r"^(?:[A-ZÀ-Ö][a-zà-ÿ'\-]+|[A-ZÀ-Ö][A-ZÀ-Ö'\-]+)"
@@ -408,13 +414,23 @@ def detecter_lieu_organisateur(lignes):
                 det.append(_det("lieu.adresse", "Adresse", adr, l, A_VERIFIER, True))
             break
 
+    explicite = None
+    for l in lignes:
+        m = RE_ORGANISE.match(l)
+        if m and RE_MOT_CLUB.search(_sans_accent(m.group(1))) \
+                and not re.search(r"\bligue\b|\bcomite\b", _sans_accent(m.group(1))):
+            explicite = (m.group(1).strip(" ,;:"), l)
+            break
     compte = {}
     for l in lignes:
         for seg in _segments(l):
             if len(seg) <= 70 and RE_CLUB.match(_sans_accent(seg)) \
                     and not _sans_accent(seg).startswith("salle d'armes"):
                 compte.setdefault(seg, [0, l])[0] += 1
-    if compte:
+    if explicite:
+        det.append(_det("organisateur.club", "Club organisateur", explicite[0],
+                        explicite[1], A_VERIFIER, True))
+    elif compte:
         club, (n, src) = max(compte.items(), key=lambda kv: kv[1][0])
         det.append(_det("organisateur.club", "Club organisateur", club, src,
                         A_VERIFIER, True))
@@ -561,8 +577,12 @@ def detecter(extrait):
     # paiement (« regles par les clubs » parle d'argent, pas d'inscription).
     def _niveau(qui):
         court = r"(inscription|engagement)s?\s+par\s+%s" % qui
-        long_ = (r"(inscription|engagement)s?\b[^.;]{0,90}?\b(sont|seront|est|sera)\s+"
-                 r"(effectue|realise|fait|saisi|pris)e?s?\s+(en ligne\s+)?par\s+%s" % qui)
+        # « ...sont effectuees par », « se feront par », « doivent etre
+        # enregistres par ». Jamais un verbe de paiement (« regles par »).
+        long_ = (r"(inscription|engagement)s?\b[^.;]{0,90}?\b(?:se\s+fer[oa]nt|se\s+font|"
+                 r"(?:sont|seront|est|sera|doivent\s+etre|devront\s+etre)\s+"
+                 r"(?:effectue|realise|fait|saisi|pris|enregistre)e?s?)\s+"
+                 r"(?:en ligne\s+)?par\s+%s" % qui)
         m = re.search(court, texte_n) or re.search(long_, texte_n)
         return m
     m_l = _niveau(r"la\s+ligue")
@@ -574,6 +594,19 @@ def detecter(extrait):
         det.append(_det("niveau_engagement", "Inscription par", "club",
                         _extrait_autour(lignes, "par le club")
                         or _extrait_autour(lignes, "par les clubs")))
+    else:
+        # Formulation implicite : « inscriptions enregistrees en ligne sur le
+        # serveur de la FFE / sur l'extranet » -> le club inscrit ses tireurs.
+        # Deduction : proposee a verifier, jamais appliquee d'office.
+        tn = _norm(extrait["texte"])
+        serveur = r"sur\s+(?:l'\s?extranet|le serveur de la ffe|le site de la ffe|le site federal)"
+        m_i = re.search(r"(?:(inscription|engagement)s?\b[^.;]{0,80}?\b(?:enregistre|effectue|saisi|"
+                        r"fait|faite|parvenir)\w*|enregistrement des (?:inscription|engagement)s)"
+                        r"\s+(?:en ligne\s+)?" + serveur, tn)
+        if m_i and not re.search(r"\bligue\b", m_i.group(0)):
+            det.append(_det("niveau_engagement", "Inscription par", "club",
+                            m_i.group(0), "Déduit de l'inscription en ligne sur le serveur "
+                            "de la FFE : à confirmer.", True))
 
     # --- Formule ----------------------------------------------------------
     if re.search(r"3e place|troisieme place", texte_n) and \

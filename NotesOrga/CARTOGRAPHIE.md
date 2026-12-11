@@ -27,7 +27,7 @@ règlement ne tranche pas est remonté comme avertissement, jamais résolu silen
 | `templates/index.html` | ~700 | Interface : formulaire + panneau de contrôle temps réel |
 | `tests/test_regles.py` | 25 cas | Moteur de règles — `python tests/test_regles.py` |
 | `tests/test_app.py` | 49 assertions | Bout-en-bout Flask + PDF + remarques au club — `python tests/test_app.py` |
-| `tests/test_import.py` | 83 assertions | Import PDF et DOCX sur fixtures générées — `python tests/test_import.py` |
+| `tests/test_import.py` | 90 assertions | Import PDF et DOCX sur fixtures générées — `python tests/test_import.py` |
 | `tests/test_formulaire.py` | 69 assertions | Formulaire club + **comparaison JS/Python des dates sur 730 jours** — `python tests/test_formulaire.py` |
 | `static/logo_lrege.png` | — | Logo LREGE apposé d'office sur toute note — **remplacer ce fichier suffit** |
 | `static/logo_lrege_negatif.png` | — | Version blanc sur fond noir, non utilisée — conservée pour mémoire |
