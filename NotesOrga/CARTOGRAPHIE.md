@@ -28,7 +28,7 @@ règlement ne tranche pas est remonté comme avertissement, jamais résolu silen
 | `tests/test_regles.py` | 25 cas | Moteur de règles — `python tests/test_regles.py` |
 | `tests/test_app.py` | 51 assertions | Bout-en-bout Flask + PDF + remarques au club — `python tests/test_app.py` |
 | `tests/test_import.py` | 99 assertions | Import PDF et DOCX sur fixtures générées — `python tests/test_import.py` |
-| `tests/test_formulaire.py` | 69 assertions | Formulaire club + **comparaison JS/Python des dates sur 730 jours** — `python tests/test_formulaire.py` |
+| `tests/test_formulaire.py` | 77 assertions | Formulaire club + **comparaison JS/Python des dates sur 730 jours** — `python tests/test_formulaire.py` |
 | `static/logo_lrege.png` | — | Logo LREGE apposé d'office sur toute note — **remplacer ce fichier suffit** |
 | `static/logo_lrege_negatif.png` | — | Version blanc sur fond noir, non utilisée — conservée pour mémoire |
 | `data/notes.json` | — | Notes enregistrées (écriture atomique `.tmp` + `os.replace`) |
@@ -140,6 +140,11 @@ remarques (bouton « Remarques au club », `remarques.py`). Le formulaire n'est 
 pour produire la note : son bouton **Imprimer / PDF** sort la note du club, à publier telle
 quelle ; le `.json` sert à reprendre la saisie et, si le club le souhaite, au contrôle.
 
+Chaque rubrique facultative a sa case **« dans la note »** à côté du champ qui la remplit
+(`MENTION_DU_CHAMP`, `champDeMention`). Les rubriques imposées par le règlement
+(`regles.MENTIONS_OBLIGATOIRES` : horaires, formule, arbitrage, tarifs, rappel des frais dus
+en cas d'absence, hors délai HelloAsso) sont listées en section 6, cochées et non
+décochables ; `forcerObligatoires` les rétablit aussi dans un ancien `.json`.
 Une rubrique (mention) se coche d'elle-même quand le club saisit du texte dans un champ vide
 (`MENTION_DU_CHAMP`, `mentionAuto`) ; une décoche du club est respectée. La ligne de quotas
 « équipes » n'est imprimée que s'il y a une épreuve par équipes (`lignesArbitrage`). Ces deux

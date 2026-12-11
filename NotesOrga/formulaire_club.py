@@ -43,7 +43,8 @@ def constantes():
         "championnat_appel_min": R.CHAMPIONNAT_APPEL_MIN,
         "delai_samedi": R.DELAI_SAMEDI,
         "delai_dimanche": R.DELAI_DIMANCHE,
-        "mentions": [{"cle": c, "libelle": l} for c, l in R.MENTIONS],
+        "mentions": [{"cle": c, "libelle": l, "obligatoire": c in R.MENTIONS_OBLIGATOIRES,
+                      "base": R.MENTIONS_OBLIGATOIRES.get(c, "")} for c, l in R.MENTIONS],
         "niveau_arbitre_min": R.NIVEAU_ARBITRE_MIN,
         "contact_cra": R.CONTACT_CRA,
         "presidente_cra": R.PRESIDENTE_CRA,
@@ -114,6 +115,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--bleu2);outline-o
 .chk input{width:auto;margin-top:3px}
 .chk label{text-transform:none;font-size:.84rem;font-weight:400;color:var(--txt);letter-spacing:0}
 .mentions{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:2px}
+.lr{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dn{display:inline-flex;white-space:nowrap;flex-shrink:0;font-size:.7rem;align-items:center;gap:4px;font-weight:600;text-transform:none;
+ letter-spacing:0;color:var(--bleu2);cursor:pointer}
+.dn input{width:auto;margin:0}
+.chk input:disabled+label{color:var(--txt)}
+.chk .base{color:var(--txt2);font-size:.72rem}
 .vign{border:1px solid var(--gris2);border-radius:8px;padding:8px;text-align:center;
  background:var(--blanc);width:150px}
 .vign img{max-width:100%;max-height:60px;object-fit:contain;display:block;margin:0 auto 6px}
@@ -238,10 +245,12 @@ td select{min-width:100px}
 </section>
 
 <section>
-  <h2>6 · Ce qui figurera dans la note</h2>
+  <h2>6 · Rubriques obligatoires</h2>
   <div class="mentions" id="mentions"></div>
-  <div class="hint" style="margin-top:8px">Une rubrique se coche d'elle-même dès que vous
-    remplissez son texte ; décochez-la et elle ne sera pas écrite dans votre note.</div>
+  <div class="hint" style="margin-top:8px">Imposées par le règlement : elles figurent toujours
+    dans la note. Les autres rubriques se choisissent avec la case
+    <b>« dans la note »</b> placée à côté de chaque champ ; elle se coche d'elle-même dès que
+    vous écrivez, et vous pouvez la décocher.</div>
 </section>
 
 <section>
@@ -311,6 +320,18 @@ var MENTION_DU_CHAMP = {"lieu.adresse":"lieu_adresse", "lieu.acces":"acces_parki
   "directoire_technique":"directoire_technique", "controle_materiel":"controle_materiel",
   "tenue_epreuves":"tenue_epreuves", "securite":"securite", "restauration":"restauration",
   "hebergement":"hebergement", "resultats":"resultats", "recompenses":"recompenses"};
+
+// Champ qui porte la case d'une rubrique facultative (le premier de la table).
+function champDeMention(cle){
+  return Object.keys(MENTION_DU_CHAMP).filter(function(c){ return MENTION_DU_CHAMP[c] === cle; })[0];
+}
+
+// Les rubriques obligatoires sont toujours dans la note, meme si un ancien
+// fichier .json les avait decochees.
+function forcerObligatoires(mentions){
+  C.mentions.forEach(function(x){ if(x.obligatoire) mentions[x.cle] = true; });
+  return mentions;
+}
 
 // Coche la rubrique quand un champ VIDE recoit du texte ; ne la recoche pas
 // tant que le club ne vide pas le champ (sa decoche est respectee).
@@ -389,13 +410,29 @@ function init(){
     o.value = t.cle; o.textContent = t.libelle;
     s.appendChild(o);
   });
+  // Rubriques obligatoires : listees en section 6, cochees et non decochables.
+  // Les autres : case « dans la note » a cote du (premier) champ qui les remplit.
   var m = $("mentions");
   C.mentions.forEach(function(x){
-    var d = document.createElement("div");
-    d.className = "chk";
-    d.innerHTML = '<input type="checkbox" id="m_'+x.cle+'"><label for="m_'+x.cle+'">'+x.libelle+'</label>';
-    m.appendChild(d);
-    d.querySelector("input").addEventListener("change", lire);
+    if(x.obligatoire){
+      var d = document.createElement("div");
+      d.className = "chk";
+      d.innerHTML = '<input type="checkbox" id="m_'+x.cle+'" checked disabled>' +
+        '<label for="m_'+x.cle+'">'+x.libelle+' <span class="base">— '+x.base+'</span></label>';
+      m.appendChild(d);
+      return;
+    }
+    var champ = champDeMention(x.cle), e = champ && $(champ);
+    var lab = e && e.parentNode.querySelector("label");
+    if(!lab) return;
+    var s = document.createElement("label");
+    s.className = "dn no-print"; s.title = "Rubrique « " + x.libelle + " » écrite dans la note";
+    s.innerHTML = '<input type="checkbox" id="m_'+x.cle+'"> dans la note';
+    var ligne = document.createElement("div");
+    ligne.className = "lr";
+    lab.parentNode.insertBefore(ligne, lab);
+    ligne.appendChild(lab); ligne.appendChild(s);
+    s.querySelector("input").addEventListener("change", lire);
   });
   TXT.forEach(function(c){ var e=$(c); if(e) e.addEventListener("input", lire); });
   Object.keys(MENTION_DU_CHAMP).forEach(function(c){
@@ -419,6 +456,7 @@ function afficher(){
   TXT.forEach(function(c){ var e=$(c); if(e) e.value = get(NOTE,c); });
   $("nb_equipes_engagees").value = NOTE.nb_equipes_engagees == null ? "" : NOTE.nb_equipes_engagees;
   $("equipes_meme_jour").value = NOTE.equipes_meme_jour ? "1" : "0";
+  forcerObligatoires(NOTE.mentions);
   C.mentions.forEach(function(x){ var e=$("m_"+x.cle); if(e) e.checked = !!NOTE.mentions[x.cle]; });
   dessiner();
   vignettes();
@@ -431,6 +469,7 @@ function lire(){
   NOTE.nb_equipes_engagees = nb === "" ? null : +nb;
   NOTE.equipes_meme_jour = $("equipes_meme_jour").value === "1";
   C.mentions.forEach(function(x){ var e=$("m_"+x.cle); if(e) NOTE.mentions[x.cle] = e.checked; });
+  forcerObligatoires(NOTE.mentions);
   var t = C.types.filter(function(x){ return x.cle === NOTE.type_epreuve; })[0];
   NOTE.niveau_engagement = t ? t.niveau : "";
   NOTE.championnat_regional = NOTE.type_epreuve === "Championnat-Grand-Est";

@@ -250,6 +250,31 @@ ok(set(mc.values()) <= set(k for k, _ in R.MENTIONS),
    "MENTION_DU_CHAMP : mention inconnue %r" % (set(mc.values()) - set(k for k, _ in R.MENTIONS)))
 ok(all(k in mc.values() for k in ("restauration", "resultats", "recompenses", "tenue_epreuves")),
    "rubriques texte sans cochage automatique")
+# --- 5ter. Case « dans la note » a cote de chaque champ ; obligatoires figees
+OBL = set(R.MENTIONS_OBLIGATOIRES)
+FAC = set(k for k, _ in R.MENTIONS) - OBL
+ok(OBL and OBL < set(k for k, _ in R.MENTIONS), "mentions obligatoires inconnues : %r" % OBL)
+ok(set(mc.values()) == FAC, "rubriques facultatives sans case a cote d'un champ : %r / en trop : %r"
+   % (FAC - set(mc.values()), set(mc.values()) - FAC))
+ok(all(x["obligatoire"] == (x["cle"] in OBL) and (not x["obligatoire"] or x["base"])
+       for x in C["mentions"]), "drapeau / base des mentions obligatoires mal injectes")
+ok("checked disabled" in HTML, "rubriques obligatoires decochables")
+ok("6 · Ce qui figurera dans la note" not in HTML, "ancienne liste des rubriques encore presente")
+if _node_dispo():
+    script = (re.search(r"(function forcerObligatoires\(.*?\n\})\n", HTML, re.S).group(1) +
+              "\nvar C = " + json.dumps({"mentions": C["mentions"]}) + ";\n" +
+              "var ancien = {}; C.mentions.forEach(function(x){ ancien[x.cle] = false; });\n" +
+              "console.log(JSON.stringify(forcerObligatoires(ancien)));\n")
+    f = os.path.join(ICI, "_oblig.js")
+    io.open(f, "w", encoding="utf-8").write(script)
+    rr = subprocess.run(["node", f], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    os.remove(f)
+    ok(rr.returncode == 0, "node (obligatoires) : %s" % rr.stderr[:300])
+    if rr.returncode == 0:
+        v = json.loads(rr.stdout)
+        ok(all(v[k] for k in OBL), "ancien .json : rubrique obligatoire restee decochee")
+        ok(not any(v[k] for k in FAC), "ancien .json : rubrique facultative cochee d'office")
+
 if _node_dispo():
     fns = "\n".join(re.search(r"(function %s\(.*?\n\})\n" % f, HTML, re.S).group(1)
                     for f in ("mentionAuto", "lignesArbitrage"))
