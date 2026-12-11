@@ -424,6 +424,37 @@ d = _dets(["Organisé par la Ligue Régionale d'Escrime du Grand Est",
            "Organisation : Jean DUPONT", "Organise"])
 ok("organisateur.club" not in d, "ligue / personne prise pour le club : %r" % d.get("organisateur.club"))
 
+# Quotas d'arbitrage annonces (lus, jamais deduits)
+def _q(lignes):
+    return I.detecter_quotas(list(lignes))
+q = _q(["Arbitrage : Quota d’arbitres à présenter pour les clubs :",
+        "Les clubs devront mettre à disposition de l’organisateur pour la durée",
+        "entière de la compétition :",
+        "1 arbitre à partir de 4 tireurs engagés hommes et dames confondus.",
+        "2 arbitres à partir de 8 tireurs engagés hommes et dames confondus"])
+ok(q and q["individuel"] == [[1, 4], [2, 8]], "« a partir de » : %r" % q)
+ok(q and q["base"] == "competition", "« duree entiere » : %r" % (q and q["base"]))
+q = _q(["ARBITRAGE", "Tout club engageant des tireurs au cours d’une même journée doit présenter",
+        " De 4 à 8 tireurs engagés : 1 arbitre", " À partir de 9 tireurs engagés : 2 arbitres"])
+ok(q and q["individuel"] == [[1, 4], [2, 9]] and q["base"] == "journee", "tranches : %r" % q)
+q = _q(["Les clubs qui engagent entre 4 et 8 tireurs sur la journée doivent fournir un arbitre.",
+        "Les clubs qui engagent 9 tireurs et plus sur la journée doivent fournir deux arbitres."])
+ok(q and q["individuel"] == [[1, 4], [2, 9]], "« entre 4 et 8 … un arbitre » : %r" % q)
+q = _q(["Arbitrage : quota selon les inscrits", "1 à 3 tireurs : pas d’obligation d’arbitre",
+        "4 à 8 tireurs : 1 arbitre", "9 tireurs et plus : 2 arbitres"])
+ok(q and q["individuel"] == [[1, 4], [2, 9]], "« pas d'obligation » lu comme quota : %r" % q)
+q = _q(["Arbitrage vétérans fleuret et sabre : 3 à 8 tireurs → 1 arbitre"])
+ok(q and q["individuel"] == [[1, 3]], "« veterans 3 a 8 » : %r" % q)
+q = _q(["4 tireurs engagés dans une arme = 1 arbitre", "Arbitres : voir la CRA",
+        "1 ou 2 équipes → 1 arbitre ; 3 ou 4 équipes → 2 arbitres"])
+ok(q and q["equipes"] == [[1, 1], [2, 3]], "quotas equipes : %r" % q)
+ok(_q(["Les arbitres seront indemnisés selon leur diplôme.",
+       "Arbitre régional au minimum, pas d'arbitre-tireur."]) is None,
+   "quotas inventes sur un texte sans bareme")
+d = _dets(["Arbitrage", "De 4 à 8 tireurs engagés : 1 arbitre"])
+ok(d.get("arbitrage_annonce", {}).get("affichage", "").startswith("1 arbitre dès 4 tireurs"),
+   "detection quotas : %r" % d.get("arbitrage_annonce"))
+
 # --- 6. Route /api/importer ----------------------------------------------
 import app as A
 A.DATA_FILE = os.path.join(ICI, "notes_import_test.json")

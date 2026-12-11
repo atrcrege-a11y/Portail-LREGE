@@ -371,6 +371,47 @@ def test_jour_semaine_avertissement():
     assert "C02" in codes(anos)
 
 
+
+def _codes_quotas(q):
+    n = note_conforme()
+    n["arbitrage_annonce"] = q
+    return [a["code"] for a in R.controler(n) if a["code"] in ("C32", "C33")]
+
+
+def test_quotas_arbitrage_annonces():
+    # conforme au reglement (p.6) : rien
+    assert _codes_quotas({"individuel": [[1, 4], [2, 9]], "equipes": [], "base": "journee"}) == []
+    assert _codes_quotas({"individuel": [[1, 4], [2, 9]],
+                          "equipes": [[1, 1], [2, 3], [3, 5]], "base": None}) == []
+    # « 2 arbitres a partir de 8 tireurs » -> ecart
+    assert _codes_quotas({"individuel": [[1, 4], [2, 8]], "equipes": [], "base": "journee"}) == ["C32"]
+    # ancienne regle veterans « 3 a 8 » -> ecart
+    assert _codes_quotas({"individuel": [[1, 3], [2, 9]], "equipes": [], "base": None}) == ["C32"]
+    # 3 arbitres des 15 tireurs (bareme des coupes departementales) -> ecart
+    assert _codes_quotas({"individuel": [[1, 4], [2, 9], [3, 15]], "equipes": [], "base": None}) == ["C32"]
+    # equipes : 2 arbitres des 2 equipes -> ecart
+    assert _codes_quotas({"individuel": [], "equipes": [[2, 2]], "base": None}) == ["C32"]
+    # base « duree de la competition » sur plusieurs jours -> a verifier, seule ;
+    # sur une seule journee, sans objet
+    q = {"individuel": [[1, 4], [2, 9]], "equipes": [], "base": "competition"}
+    n = dict(note_conforme(), arbitrage_annonce=q)
+    n["date_fin"] = n["date_debut"]
+    un_jour = [a["code"] for a in R.controler(n) if a["code"] in ("C32", "C33")]
+    n["date_fin"] = (datetime.date.fromisoformat(n["date_debut"]) + datetime.timedelta(days=1)).isoformat()
+    deux_jours = [a["code"] for a in R.controler(n) if a["code"] in ("C32", "C33")]
+    assert un_jour == [] and deux_jours == ["C33"], (un_jour, deux_jours)
+    # note sans quotas lus (formulaire club, saisie) : aucun controle C32/C33
+    assert _codes_quotas(None) == []
+    # epreuve nationale : bareme FFE, hors champ du reglement regional
+    n = note_conforme()
+    n["type_epreuve"] = "EN"
+    n["arbitrage_annonce"] = {"individuel": [[1, 3], [2, 9]], "equipes": [], "base": None}
+    assert not [x for x in R.controler(n) if x["code"] == "C32"]
+    a = [x for x in R.controler(dict(note_conforme(), arbitrage_annonce={
+        "individuel": [[2, 8]], "equipes": [], "base": None})) if x["code"] == "C32"][0]
+    assert a["niveau"] == R.BLOQUANT and "2 arbitres à partir de 8 tireurs" in a["message"]
+    assert a["reference"] == R.REF_ARBITRAGE
+
 if __name__ == "__main__":
     fails = 0
     tests = [(k, v) for k, v in sorted(globals().items())

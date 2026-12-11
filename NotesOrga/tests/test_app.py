@@ -169,6 +169,18 @@ ok(all(RQ.reference(ref) != ref for ref in (R.REF_CLOTURE, R.REF_HORS_DELAI, R.R
        R.REF_MONTANTS, R.REF_MONTANTS_HD, R.REF_HORAIRES, R.REF_FORMULES)),
    "remarques : reference sans section du reglement")
 
+# 12. Quotas d'arbitrage : un .json du formulaire club ne declenche pas C32/C33 ;
+#     un quota faux lu par l'import arrive dans les remarques avec la page 6
+n_form = note_conforme()
+n_form.pop("arbitrage_annonce", None)
+ok(not [a for a in R.controler(n_form) if a["code"] in ("C32", "C33")],
+   "C32/C33 sur une note sans quotas lus")
+n_q = dict(note_conforme(), arbitrage_annonce={"individuel": [[1, 4], [2, 8]],
+                                               "equipes": [], "base": None})
+tq = c.post("/api/remarques", json=n_q).get_json()["texte"]
+ok("2 arbitres à partir de 8 tireurs" in tq and "I.B.4" in tq and "p. 6" in tq,
+   "remarques : quota faux ou reference arbitrage absents")
+
 for f in (A.DATA_FILE, PDF_TEST):
     if os.path.exists(f):
         os.remove(f)

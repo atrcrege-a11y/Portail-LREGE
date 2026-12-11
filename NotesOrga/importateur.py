@@ -448,6 +448,96 @@ def detecter_lieu_organisateur(lignes):
     return det
 
 
+# --------------------------------------------------------------------------
+# Quotas d'arbitrage annonces
+# --------------------------------------------------------------------------
+_NB = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4}
+_N = r"(\d{1,2}|une?|deux|trois|quatre)"
+
+
+def _nb(t):
+    return int(t) if t.isdigit() else _NB[t]
+
+
+def detecter_quotas(lignes):
+    """Quotas d'arbitrage tels que la note les ANNONCE (pas ceux du reglement).
+
+    -> None si rien de lisible, sinon {"individuel": [[arbitres, seuil], ...],
+    "equipes": [[arbitres, seuil], ...], "base": "journee"|"competition"|None,
+    "extraits": [...]}. `seuil` = plus petit nombre de tireurs (ou d'equipes)
+    pour lequel la note demande ce nombre d'arbitres. Rien n'est deduit : une
+    formulation non reconnue n'est pas lue."""
+    ind, eq, extraits, base = [], [], [], set()
+    n = len(lignes)
+    for i in range(n):
+        l = _norm(lignes[i])
+        if "arbitr" not in l and "arbitr" not in (_norm(lignes[i - 1]) if i else ""):
+            continue
+        # une phrase coupee : on lit la ligne recollee a la suivante, mais on
+        # ne garde que les constats qui COMMENCENT sur cette ligne
+        fen = l + " " + (_norm(lignes[i + 1]) if i + 1 < n else "")
+        trouves = []
+
+        def ajoute(m, arb, seuil, unite):
+            if m.start() >= len(l) or seuil < 1:
+                return
+            cible = eq if unite.startswith("equipe") else ind
+            if [arb, seuil] not in cible:
+                cible.append([arb, seuil])
+                trouves.append(1)
+        U = r"(tireu\w*|escrimeu\w*|engage\w*|equipes?)"
+        # « 1 arbitre (inscrit) a partir de 4 tireurs », « 2 arbitres a partir de 8 »
+        for m in re.finditer(_N + r"\s+arbitres?\b[^.;:]{0,25}?\b(?:a partir de|des|pour)\s+(\d{1,2})"
+                             r"(?:\s+" + U + r")?", fen):
+            if re.search(r"[:=>\u2192]\s*$", fen[:m.start()]):
+                continue    # « ... : 1 arbitre » repond a la tranche precedente
+            unite = m.group(3) or ("equipe" if re.search(r"equipe", fen[max(0, m.start()-60):m.start()])
+                                   else "tireur")
+            ajoute(m, _nb(m.group(1)), int(m.group(2)), unite)
+        # « 4 a 8 tireurs : 1 arbitre », « de 4 a 8 tireurs engages -> 1 arbitre »,
+        # « entre 4 et 8 tireurs ... un arbitre », « 1 ou 2 equipes -> 1 arbitre »
+        for m in re.finditer(r"(?:entre\s+)?(\d{1,2})\s*(?:a|-|et|ou)\s*(\d{1,2})\s+" + U +
+                             r"[^.;\d]{0,60}?(?:[:=>\u2192]|fourni\w*|present\w*)\s*" + _N +
+                             r"\s+arbitres?", fen):
+            if re.search(r"pas d|aucun", m.group(0)):
+                continue
+            ajoute(m, _nb(m.group(4)), int(m.group(1)), m.group(3))
+        # « 9 tireurs et plus : 2 arbitres », « 4 tireurs engages dans une arme = 1 arbitre »
+        for m in re.finditer(r"(\d{1,2})\s+" + U + r"(?:\s+et\s+(?:plus|au-?\s?dela))?[^.;\d]{0,60}?"
+                             r"(?:[:=>\u2192]|fourni\w*|present\w*)\s*" + _N + r"\s+arbitres?", fen):
+            if re.search(r"(?:\d\s*(?:a|-|et|ou)|entre)\s*$", fen[:m.start()]) \
+                    or re.search(r"pas d|aucun", m.group(0)):
+                continue    # borne haute d'une tranche « 4 a 8 tireurs »
+            ajoute(m, _nb(m.group(3)), int(m.group(1)), m.group(2))
+        if trouves:
+            extraits.append(lignes[i][:180])
+        # base de calcul : la phrase peut etre coupee (« pour la duree /
+        # entiere de la competition ») -> lue sur la fenetre de deux lignes
+        if re.search(r"duree\s+entiere|toute la duree|duree de la competition|"
+                     r"l'ensemble de la competition|tout le week-?end", fen):
+            base.add("competition")
+        if re.search(r"par journee|sur la journee|l'ensemble de la journee|toutes? la journee|"
+                     r"par jour\b|journee de competition|meme journee", fen):
+            base.add("journee")
+    if not ind and not eq:
+        return None
+    return {"individuel": sorted(ind, key=lambda x: (x[1], x[0])),
+            "equipes": sorted(eq, key=lambda x: (x[1], x[0])),
+            "base": "journee" if "journee" in base else ("competition" if base else None),
+            "extraits": extraits[:4]}
+
+
+def texte_quotas(q):
+    """Resume lisible des quotas annonces (pour l'ecran d'import)."""
+    def f(lst, u):
+        return ", ".join("%d arbitre%s dès %d %s" % (a, "s" if a > 1 else "", s, u)
+                         for a, s in lst)
+    parts = [x for x in (f(q.get("individuel") or [], "tireurs"),
+                         f(q.get("equipes") or [], "équipes")) if x]
+    b = {"journee": "par journée", "competition": "sur la durée de la compétition"}.get(q.get("base"))
+    return " ; ".join(parts) + (" (%s)" % b if b else "")
+
+
 def detecter(extrait):
     """Retourne {'detections': [...], 'epreuves': [...], 'mentions': {...},
     'non_exploite': [...], 'montants_orphelins': [...]}"""
@@ -607,6 +697,14 @@ def detecter(extrait):
             det.append(_det("niveau_engagement", "Inscription par", "club",
                             m_i.group(0), "Déduit de l'inscription en ligne sur le serveur "
                             "de la FFE : à confirmer.", True))
+
+    # --- Quotas d'arbitrage annonces -------------------------------------
+    q = detecter_quotas(lignes)
+    if q:
+        d = _det("arbitrage_annonce", "Quotas d'arbitrage annoncés", q,
+                 " / ".join(q["extraits"]), "Comparés au barème du règlement lors du contrôle.")
+        d["affichage"] = texte_quotas(q)
+        det.append(d)
 
     # --- Formule ----------------------------------------------------------
     if re.search(r"3e place|troisieme place", texte_n) and \
