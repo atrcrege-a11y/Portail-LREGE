@@ -43,7 +43,8 @@ def constantes():
         "championnat_appel_min": R.CHAMPIONNAT_APPEL_MIN,
         "delai_samedi": R.DELAI_SAMEDI,
         "delai_dimanche": R.DELAI_DIMANCHE,
-        "mentions": [{"cle": c, "libelle": l} for c, l in R.MENTIONS],
+        "mentions": [{"cle": c, "libelle": l, "obligatoire": c in R.MENTIONS_OBLIGATOIRES,
+                      "base": R.MENTIONS_OBLIGATOIRES.get(c, "")} for c, l in R.MENTIONS],
         "niveau_arbitre_min": R.NIVEAU_ARBITRE_MIN,
         "contact_cra": R.CONTACT_CRA,
         "presidente_cra": R.PRESIDENTE_CRA,
@@ -114,6 +115,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--bleu2);outline-o
 .chk input{width:auto;margin-top:3px}
 .chk label{text-transform:none;font-size:.84rem;font-weight:400;color:var(--txt);letter-spacing:0}
 .mentions{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:2px}
+.dn{display:block;font-size:.72rem;font-weight:400;text-transform:none;letter-spacing:0;color:var(--txt2);margin-top:2px;cursor:pointer}
+.dn input{width:auto;margin:0 5px 0 0;vertical-align:-2px}
+.dn.obl{cursor:default}
+.dn .base{color:var(--txt2);opacity:.85}
 .vign{border:1px solid var(--gris2);border-radius:8px;padding:8px;text-align:center;
  background:var(--blanc);width:150px}
 .vign img{max-width:100%;max-height:60px;object-fit:contain;display:block;margin:0 auto 6px}
@@ -151,7 +156,9 @@ td select{min-width:100px}
 <div class="intro">
   <b>Comment ça marche</b>
   <ol>
-    <li>Remplissez les rubriques ci-dessous. Les valeurs du règlement (tarifs, horaires
+    <li>Remplissez les rubriques ci-dessous. Sous chaque champ, la case <b>« dans la note »</b>
+        indique s'il sera écrit dans votre note : elle se coche d'elle-même dès que vous écrivez
+        et vous pouvez la décocher ; les rubriques obligatoires sont grisées. Les valeurs du règlement (tarifs, horaires
         planchers, dates d'engagement) sont rappelées et pré-remplies sous chaque champ.</li>
     <li>Cliquez sur <b>Enregistrer le fichier</b> : un fichier <code>.json</code> est
         téléchargé sur votre ordinateur (il vous permet de reprendre la saisie).</li>
@@ -238,14 +245,7 @@ td select{min-width:100px}
 </section>
 
 <section>
-  <h2>6 · Ce qui figurera dans la note</h2>
-  <div class="mentions" id="mentions"></div>
-  <div class="hint" style="margin-top:8px">Une rubrique se coche d'elle-même dès que vous
-    remplissez son texte ; décochez-la et elle ne sera pas écrite dans votre note.</div>
-</section>
-
-<section>
-  <h2>7 · Logos</h2>
+  <h2>6 · Logos</h2>
   <div class="grid">
     <div class="f"><label>Logo du club (en-tête)</label>
       <input type="file" id="f_club" accept="image/png,image/jpeg,image/webp" onchange="chargerLogo(this,'club')">
@@ -261,7 +261,7 @@ td select{min-width:100px}
 </section>
 
 <section>
-  <h2>8 · Textes de votre note</h2>
+  <h2>7 · Textes de votre note</h2>
   <div class="grid">
     <div class="f"><label>Directoire technique</label><textarea id="directoire_technique"></textarea></div>
     <div class="f"><label>Contrôle du matériel</label><textarea id="controle_materiel"></textarea></div>
@@ -304,13 +304,34 @@ var TXT = ["intitule","type_epreuve","date_debut","date_fin","cloture_annoncee",
   "partenaires_titre"];
 
 // Champ texte -> rubrique (mention) qui l'imprime dans la note.
-var MENTION_DU_CHAMP = {"lieu.adresse":"lieu_adresse", "lieu.acces":"acces_parking",
-  "organisateur.contact":"contact_organisateur", "organisateur.tel":"contact_organisateur",
-  "organisateur.email":"contact_organisateur", "lien_engagement":"lien_engagement",
+// (adresse et contact : rubriques obligatoires, sans case — cf. MENTIONS_OBLIGATOIRES)
+var MENTION_DU_CHAMP = {"lieu.acces":"acces_parking", "lien_engagement":"lien_engagement",
   "modalites_paiement":"modalites_paiement", "remboursement":"remboursement",
   "directoire_technique":"directoire_technique", "controle_materiel":"controle_materiel",
   "tenue_epreuves":"tenue_epreuves", "securite":"securite", "restauration":"restauration",
   "hebergement":"hebergement", "resultats":"resultats", "recompenses":"recompenses"};
+
+// Element sous lequel s'affiche chaque rubrique obligatoire.
+var ANCRE_OBLIGATOIRE = {"lieu_adresse":"lieu.adresse", "contact_organisateur":"organisateur.contact",
+  "horaires":"tb", "tarifs":"tb", "hors_delai_helloasso":"hors_delai_annonce",
+  "rappel_absence":"hors_delai_annonce", "formule":"formule_equipes", "arbitrage":"formule_equipes"};
+// Intitule court affiche sous le champ (le detail et la base sont en infobulle).
+var COURT_OBLIGATOIRE = {"lieu_adresse":"adresse", "contact_organisateur":"responsable, téléphone, courriel",
+  "horaires":"horaires appel / scratch / début", "tarifs":"droits d'engagement",
+  "hors_delai_helloasso":"hors délai ×3 sur HelloAsso", "rappel_absence":"frais dus en cas d'absence",
+  "formule":"formule de la compétition", "arbitrage":"obligations d'arbitrage et contact CRA"};
+
+// Champ qui porte la case d'une rubrique facultative (le premier de la table).
+function champDeMention(cle){
+  return Object.keys(MENTION_DU_CHAMP).filter(function(c){ return MENTION_DU_CHAMP[c] === cle; })[0];
+}
+
+// Les rubriques obligatoires sont toujours dans la note, meme si un ancien
+// fichier .json les avait decochees.
+function forcerObligatoires(mentions){
+  C.mentions.forEach(function(x){ if(x.obligatoire) mentions[x.cle] = true; });
+  return mentions;
+}
 
 // Coche la rubrique quand un champ VIDE recoit du texte ; ne la recoche pas
 // tant que le club ne vide pas le champ (sa decoche est respectee).
@@ -389,13 +410,21 @@ function init(){
     o.value = t.cle; o.textContent = t.libelle;
     s.appendChild(o);
   });
-  var m = $("mentions");
+  // Case « dans la note » SOUS le champ concerne, a la place des textes
+  // d'aide. Rubriques obligatoires : cochees, grisees, non decochables.
   C.mentions.forEach(function(x){
-    var d = document.createElement("div");
-    d.className = "chk";
-    d.innerHTML = '<input type="checkbox" id="m_'+x.cle+'"><label for="m_'+x.cle+'">'+x.libelle+'</label>';
-    m.appendChild(d);
-    d.querySelector("input").addEventListener("change", lire);
+    var ancre = x.obligatoire ? ANCRE_OBLIGATOIRE[x.cle] : champDeMention(x.cle);
+    var e = ancre && $(ancre);
+    if(!e) return;
+    var bloc = e.closest(".f") || e.closest("section");
+    var s = document.createElement("label");
+    s.className = "dn no-print" + (x.obligatoire ? " obl" : "");
+    s.title = x.libelle + (x.obligatoire ? " — obligatoire : " + x.base : "");
+    s.innerHTML = '<input type="checkbox" id="m_'+x.cle+'"' + (x.obligatoire ? ' checked disabled' : '') + '>' +
+      (x.obligatoire ? 'dans la note, <b>obligatoire</b> : ' + (COURT_OBLIGATOIRE[x.cle] || x.libelle)
+       : 'dans la note');
+    bloc.appendChild(s);
+    if(!x.obligatoire) s.querySelector("input").addEventListener("change", lire);
   });
   TXT.forEach(function(c){ var e=$(c); if(e) e.addEventListener("input", lire); });
   Object.keys(MENTION_DU_CHAMP).forEach(function(c){
@@ -419,6 +448,7 @@ function afficher(){
   TXT.forEach(function(c){ var e=$(c); if(e) e.value = get(NOTE,c); });
   $("nb_equipes_engagees").value = NOTE.nb_equipes_engagees == null ? "" : NOTE.nb_equipes_engagees;
   $("equipes_meme_jour").value = NOTE.equipes_meme_jour ? "1" : "0";
+  forcerObligatoires(NOTE.mentions);
   C.mentions.forEach(function(x){ var e=$("m_"+x.cle); if(e) e.checked = !!NOTE.mentions[x.cle]; });
   dessiner();
   vignettes();
@@ -431,6 +461,7 @@ function lire(){
   NOTE.nb_equipes_engagees = nb === "" ? null : +nb;
   NOTE.equipes_meme_jour = $("equipes_meme_jour").value === "1";
   C.mentions.forEach(function(x){ var e=$("m_"+x.cle); if(e) NOTE.mentions[x.cle] = e.checked; });
+  forcerObligatoires(NOTE.mentions);
   var t = C.types.filter(function(x){ return x.cle === NOTE.type_epreuve; })[0];
   NOTE.niveau_engagement = t ? t.niveau : "";
   NOTE.championnat_regional = NOTE.type_epreuve === "Championnat-Grand-Est";
