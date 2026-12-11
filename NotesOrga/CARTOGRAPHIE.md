@@ -28,7 +28,7 @@ règlement ne tranche pas est remonté comme avertissement, jamais résolu silen
 | `tests/test_regles.py` | 25 cas | Moteur de règles — `python tests/test_regles.py` |
 | `tests/test_app.py` | 51 assertions | Bout-en-bout Flask + PDF + remarques au club — `python tests/test_app.py` |
 | `tests/test_import.py` | 106 assertions | Import PDF et DOCX sur fixtures générées — `python tests/test_import.py` |
-| `tests/test_formulaire.py` | 90 assertions | Formulaire club + **comparaison JS/Python des dates sur 730 jours** — `python tests/test_formulaire.py` |
+| `tests/test_formulaire.py` | 94 assertions | Formulaire club + **comparaison JS/Python des dates sur 730 jours** — `python tests/test_formulaire.py` |
 | `static/logo_lrege.png` | — | Logo LREGE apposé d'office sur toute note — **remplacer ce fichier suffit** |
 | `static/logo_lrege_negatif.png` | — | Version blanc sur fond noir, non utilisée — conservée pour mémoire |
 | `data/notes.json` | — | Notes enregistrées (écriture atomique `.tmp` + `os.replace`) |
@@ -140,6 +140,7 @@ remarques (bouton « Remarques au club », `remarques.py`). Le formulaire n'est 
 pour produire la note : son bouton **Imprimer / PDF** sort la note du club, à publier telle
 quelle ; le `.json` sert à reprendre la saisie et, si le club le souhaite, au contrôle.
 
+Le formulaire club ne demande plus le nombre d'équipes ni « équipes le même jour » (décision ATR du 11/12/2026 : le club ne les connaît pas à l'avance). Dès qu'une épreuve par équipes est saisie, la note imprime la formule du règlement pour 2, 3, 4 et 5 équipes et plus (`formuleEquipes`), « même jour » étant déduit des dates des épreuves ; le champ texte ne sert plus qu'aux précisions.
 Chaque rubrique a sa case **« dans la note »** SOUS le champ qui la remplit, à la place des textes d'aide
 (`MENTION_DU_CHAMP`, `champDeMention`). Les rubriques imposées par le règlement
 (`regles.MENTIONS_OBLIGATOIRES` : horaires, formule, arbitrage, tarifs, rappel des frais dus

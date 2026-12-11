@@ -344,15 +344,18 @@ ok(C["tarifs_hors_delai"].get("M13") == {"individuel": 30, "equipes": 90},
    "hors delai M13 non prerempli : %r" % C["tarifs_hors_delai"].get("M13"))
 ok("Les engagements sont pris" not in HTML, "ancienne phrase « engagements pris par le club »")
 ok(C["phrase_engagement"]["club"] == R.phrase_engagement("club"), "phrase d'engagement non injectee")
-ok('<option value="">—</option><option value="1">Oui</option>' in HTML,
-   "« équipes le même jour » a une valeur par défaut")
+ok('id="nb_equipes_engagees"' not in HTML and 'id="equipes_meme_jour"' not in HTML,
+   "champs nombre d'équipes / même jour encore présents")
 ok("min-width:1060px" not in HTML, "tableau des épreuves plus large que la page")
 if _node_dispo():
     fns = "\n".join(re.search(r"(function %s\(.*?\n\})\n" % f, HTML, re.S).group(1)
-                    for f in ("montant", "phraseEngagement", "libCat"))
-    script = fns + "\nvar C = " + json.dumps({k: C[k] for k in ("phrase_engagement", "categories_lib")}) + \
-        ";\nconsole.log(JSON.stringify([montant(null, 30), montant(12, 30), montant(null, undefined)," + \
-        "phraseEngagement('club'), phraseEngagement('ligue'), libCat('Veterans'), libCat('M15')]));\n"
+                    for f in ("montant", "phraseEngagement", "libCat", "formuleEquipes"))
+    script = fns + "\nvar C = " + json.dumps({k: C[k] for k in ("phrase_engagement", "categories_lib",
+                                                                  "formules_equipes")}) + \
+        ";\nvar I={type:'I',jour:'2027-01-17'}, E1={type:'E',jour:'2027-01-17'}, E2={type:'E',jour:'2027-01-18'};" + \
+        "\nconsole.log(JSON.stringify([montant(null, 30), montant(12, 30), montant(null, undefined)," + \
+        "phraseEngagement('club'), phraseEngagement('ligue'), libCat('Veterans'), libCat('M15')," + \
+        "formuleEquipes([I]), formuleEquipes([I,E1]), formuleEquipes([I,E2])]));\n"
     f = os.path.join(ICI, "_illkirch.js")
     io.open(f, "w", encoding="utf-8").write(script)
     rr = subprocess.run(["node", f], capture_output=True, text=True, encoding="utf-8", timeout=60)
@@ -363,7 +366,11 @@ if _node_dispo():
         ok(v[:3] == ["30 € (barème)", "12 €", "non prévu au règlement"], "hors délai non saisi : %r" % v[:3])
         ok(v[3] == "Les engagements sont effectués par les clubs sur l'extranet FFE."
            and "Ligue Régionale" in v[4], "phrase d'engagement : %r" % v[3:5])
-        ok(v[5:] == ["Vétérans", "M15"], "libelle categorie : %r" % v[5:])
+        ok(v[5:7] == ["Vétérans", "M15"], "libelle categorie : %r" % v[5:7])
+        ok(v[7] == [], "formule equipes sans epreuve par equipes : %r" % v[7])
+        ok(len(v[8]) == 4 and v[8][0].startswith("2 équipes") and
+           v[8][3] == "5 équipes et plus : " + R.FORMULE_EQUIPES_5PLUS_MEME_JOUR, "equipes meme jour : %r" % v[8])
+        ok(v[9][3] == "5 équipes et plus : " + R.FORMULE_EQUIPES_5PLUS_AUTRE_JOUR, "equipes autre jour : %r" % v[9])
 
 # le formulaire club embarque le logo pour son apercu
 ok(C.get("logo_ligue") == ll, "logo de la ligue non injecte dans le formulaire club")

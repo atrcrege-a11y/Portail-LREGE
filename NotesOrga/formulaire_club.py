@@ -54,6 +54,9 @@ def constantes():
         "lien_helloasso_hd": R.LIEN_HELLOASSO_HD,
         "lien_helloasso_hd_court": R.LIEN_HELLOASSO_HD_COURT,
         "formule_individuel": R.FORMULE_INDIVIDUEL,
+        "formules_equipes": {"petits": [[lo, t] for lo, _hi, t in R.FORMULES_EQUIPES],
+                             "plus_meme_jour": R.FORMULE_EQUIPES_5PLUS_MEME_JOUR,
+                             "plus_autre_jour": R.FORMULE_EQUIPES_5PLUS_AUTRE_JOUR},
         "max_logos": 8,
         "logo_ligue": G.logo_ligue(),
         "arbitrage": {
@@ -241,11 +244,8 @@ td select{min-width:100px}
 <section>
   <h2>5 · Formule</h2>
   <div class="grid">
-    <div class="f"><label>Nombre d'équipes engagées</label>
-      <input type="number" min="0" id="nb_equipes_engagees"></div>
-    <div class="f"><label>Équipes le même jour que l'individuel</label>
-      <select id="equipes_meme_jour"><option value="">—</option><option value="1">Oui</option><option value="0">Non</option></select></div>
-    <div class="f large"><label>Formule par équipes</label><input id="formule_equipes"></div>
+    <div class="f large"><label>Précisions sur la formule (facultatif)</label><input id="formule_equipes"
+      placeholder="La formule du règlement est imprimée d'office"></div>
   </div>
   <div class="hint" style="margin-top:8px" id="h_formule"></div>
 </section>
@@ -357,7 +357,6 @@ function noteVide(){
   var n = {_format:"note-organisation-lrege", _version:1, _saison:C.saison,
            lieu:{}, organisateur:{}, epreuves:[], mentions:{},
            logos:{club:null, partenaires:[]},
-           nb_equipes_engagees:null, equipes_meme_jour:null,
            niveau_engagement:"", championnat_regional:false};
   TXT.forEach(function(c){ set(n,c,""); });
   C.mentions.forEach(function(m){
@@ -442,9 +441,6 @@ function init(){
       e._avant = e.value;
     });
   });
-  ["nb_equipes_engagees","equipes_meme_jour"].forEach(function(c){
-    $(c).addEventListener("input", lire); $(c).addEventListener("change", lire);
-  });
   $("date_debut").addEventListener("change", proposerDates);
   NOTE = noteVide();
   afficher();
@@ -452,8 +448,6 @@ function init(){
 
 function afficher(){
   TXT.forEach(function(c){ var e=$(c); if(e) e.value = get(NOTE,c); });
-  $("nb_equipes_engagees").value = NOTE.nb_equipes_engagees == null ? "" : NOTE.nb_equipes_engagees;
-  $("equipes_meme_jour").value = NOTE.equipes_meme_jour == null ? "" : (NOTE.equipes_meme_jour ? "1" : "0");
   forcerObligatoires(NOTE.mentions);
   C.mentions.forEach(function(x){ var e=$("m_"+x.cle); if(e) e.checked = !!NOTE.mentions[x.cle]; });
   dessiner();
@@ -463,10 +457,9 @@ function afficher(){
 
 function lire(){
   TXT.forEach(function(c){ var e=$(c); if(e) set(NOTE,c,e.value); });
-  var nb = $("nb_equipes_engagees").value;
-  NOTE.nb_equipes_engagees = nb === "" ? null : +nb;
-  var mj = $("equipes_meme_jour").value;
-  NOTE.equipes_meme_jour = mj === "" ? null : mj === "1";
+  // Le club ne connait pas le nombre d'equipes a l'avance : plus de saisie
+  // (cles d'un ancien .json ignorees).
+  delete NOTE.nb_equipes_engagees; delete NOTE.equipes_meme_jour;
   C.mentions.forEach(function(x){ var e=$("m_"+x.cle); if(e) NOTE.mentions[x.cle] = e.checked; });
   forcerObligatoires(NOTE.mentions);
   var t = C.types.filter(function(x){ return x.cle === NOTE.type_epreuve; })[0];
@@ -501,7 +494,9 @@ function aides(){
   $("h_planchers").innerHTML = txt.length
     ? ("Horaires planchers du règlement (ils portent sur la <b>première catégorie</b> de chaque journée) :<br>" + txt.join("<br>"))
     : "";
-  $("h_formule").innerHTML = "Individuel : " + C.formule_individuel;
+  $("h_formule").innerHTML = "Individuel : " + C.formule_individuel +
+    (NOTE.epreuves.some(function(e){ return e.type === "E"; })
+      ? "<br>Par équipes : la formule du règlement, selon le nombre d'équipes engagées, est imprimée dans la note." : "");
 }
 
 function fr(iso){ var p = iso.split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
@@ -689,6 +684,18 @@ function montant(declare, bareme){
 function phraseEngagement(niveau){
   return niveau ? (C.phrase_engagement[niveau === "club" ? "club" : "ligue"] || "") : "";
 }
+// Formule par equipes du reglement, pour chaque nombre d'equipes. « Meme
+// jour que l'individuel » : deduit des dates des epreuves saisies.
+function formuleEquipes(eps){
+  var eq = (eps || []).filter(function(e){ return e.type === "E"; });
+  if(!eq.length) return [];
+  var jourInd = {};
+  eps.forEach(function(e){ if(e.type !== "E") jourInd[e.jour || ""] = 1; });
+  var memeJour = eq.every(function(e){ return jourInd[e.jour || ""]; });
+  var F = C.formules_equipes;
+  return F.petits.map(function(x){ return x[0] + " équipes : " + x[1]; })
+    .concat(["5 équipes et plus : " + (memeJour ? F.plus_meme_jour : F.plus_autre_jour)]);
+}
 function libCat(c){ return (C.categories_lib && C.categories_lib[c]) || c; }
 function libEp(e){
   return (libCat(e.categorie)||"?") + " " + (ARMES[e.arme]||"?") + " " +
@@ -775,8 +782,11 @@ function apercuHtml(){
                "Présence dès le début de la journée de compétition."]);
     sec("Arbitrage", ul(arb));
   }
-  if(mm("formule")) sec("Formule de la compétition", "<p>" + esc(C.formule_individuel) + "</p>" +
-    (NOTE.formule_equipes ? "<p>Par équipes : " + esc(NOTE.formule_equipes) + "</p>" : ""));
+  if(mm("formule")) sec("Formule de la compétition",
+    "<p>" + (formuleEquipes(NOTE.epreuves).length ? "<b>Individuel :</b> " : "") + esc(C.formule_individuel) + "</p>" +
+    (formuleEquipes(NOTE.epreuves).length
+      ? "<p><b>Par équipes</b>, selon le nombre d'équipes engagées :</p>" + ul(formuleEquipes(NOTE.epreuves).map(esc)) : "") +
+    (NOTE.formule_equipes ? "<p>Précisions : " + esc(NOTE.formule_equipes) + "</p>" : ""));
 
   var cadre = "";
   [["directoire_technique","Directoire technique"],["controle_materiel","Matériel"],
