@@ -25,10 +25,10 @@ règlement ne tranche pas est remonté comme avertissement, jamais résolu silen
 | `importateur.py` | ~330 | `extraire()` PDF/DOCX + `detecter()` → champs détectés avec extrait source |
 | `app.py` | ~230 | Flask 5007, persistance JSON atomique, routes API |
 | `templates/index.html` | ~700 | Interface : formulaire + panneau de contrôle temps réel |
-| `tests/test_regles.py` | 25 cas | Moteur de règles — `python tests/test_regles.py` |
-| `tests/test_app.py` | 51 assertions | Bout-en-bout Flask + PDF + remarques au club — `python tests/test_app.py` |
-| `tests/test_import.py` | 99 assertions | Import PDF et DOCX sur fixtures générées — `python tests/test_import.py` |
-| `tests/test_formulaire.py` | 77 assertions | Formulaire club + **comparaison JS/Python des dates sur 730 jours** — `python tests/test_formulaire.py` |
+| `tests/test_regles.py` | 32 cas | Moteur de règles — `python tests/test_regles.py` |
+| `tests/test_app.py` | 53 assertions | Bout-en-bout Flask + PDF + remarques au club — `python tests/test_app.py` |
+| `tests/test_import.py` | 106 assertions | Import PDF et DOCX sur fixtures générées — `python tests/test_import.py` |
+| `tests/test_formulaire.py` | 96 assertions | Formulaire club + **comparaison JS/Python des dates sur 730 jours** — `python tests/test_formulaire.py` |
 | `static/logo_lrege.png` | — | Logo LREGE apposé d'office sur toute note — **remplacer ce fichier suffit** |
 | `static/logo_lrege_negatif.png` | — | Version blanc sur fond noir, non utilisée — conservée pour mémoire |
 | `data/notes.json` | — | Notes enregistrées (écriture atomique `.tmp` + `os.replace`) |
@@ -39,7 +39,7 @@ règlement ne tranche pas est remonté comme avertissement, jamais résolu silen
 |-----------|---------|
 | `PLANCHERS` | 4 cas d'horaires planchers (équipes 9h / sabre 9h / sans équipes 10h / samedi sans équipes 11h) |
 | `CHAMPIONNAT_APPEL_MIN` | `09:00` — pas d'appel avant 9h aux championnats régionaux |
-| `TARIFS`, `TARIFS_HORS_DELAI` | Droits d'engagement ; **pas de ligne M13 hors délai dans le règlement** |
+| `TARIFS`, `TARIFS_HORS_DELAI` | Droits d'engagement ; M13 hors délai ajouté (30 € / 90 €) : la table du règlement l'omet, confirmé par l'ATR le 11/12/2026 |
 | `DELAI_SAMEDI` / `DELAI_DIMANCHE` | 9 / 10 **jours francs** → la clôture tombe toujours le **mercredi** précédant la semaine de compétition, pour un début samedi comme dimanche |
 | `NIVEAU_ENGAGEMENT` | 22 types d'épreuve → `club` ou `ligue` (2026-2027 : `ER1-H2036`, ex-`ER1-H2032`) |
 | `BAREME_ARBITRES` | Officiel — `BAREME_SOURCE` = informations financières FFE 2026-2027, `BAREME_PROVISOIRE = False` (montants inchangés) |
@@ -71,7 +71,7 @@ un second l'annule, un compteur à zéro est désactivé.
 | C07-C09 | bloquant / avert. | Niveau d'engagement (club vs Ligue) |
 | C10-C15 | bloquant / avert. | Épreuves manquantes, tarifs, tarifs hors délai |
 | C16-C18 | bloquant / avert. | Horaires incomplets, écarts appel→scratch→début |
-| C19 | avertissement | Ambiguïté sabre vs samedi sans équipes |
+| C19 | avertissement | Rappel championnat régional (pas d'appel avant 9h). Plus de C19 en sabre : le plancher sabre prime (décision ATR du 11/12/2026) |
 | C20-C22 | bloquant / info | Plancher horaire de la journée |
 | C23-C24 | bloquant / avert. | 3e place en individuel, formule par équipes |
 | C25-C26 | avertissement | Rappel arbitrage, mentions manquantes |
@@ -140,6 +140,8 @@ remarques (bouton « Remarques au club », `remarques.py`). Le formulaire n'est 
 pour produire la note : son bouton **Imprimer / PDF** sort la note du club, à publier telle
 quelle ; le `.json` sert à reprendre la saisie et, si le club le souhaite, au contrôle.
 
+Types d'épreuve proposés (formulaire club et interface) : ER1, ER2, ER3, ER1 – H2036, Championnat Grand Est (`regles.TYPES_PROPOSES`, décision ATR du 11/12/2026). `NIVEAU_ENGAGEMENT` reste complet : une note d'un autre type reste lisible et contrôlée, affichée « hors liste ».
+Le formulaire club ne demande plus le nombre d'équipes ni « équipes le même jour » (décision ATR du 11/12/2026 : le club ne les connaît pas à l'avance). Dès qu'une épreuve par équipes est saisie, la note imprime la formule du règlement pour 2, 3, 4 et 5 équipes et plus (`formuleEquipes`), « même jour » étant déduit des dates des épreuves ; le champ texte ne sert plus qu'aux précisions.
 Chaque rubrique a sa case **« dans la note »** SOUS le champ qui la remplit, à la place des textes d'aide
 (`MENTION_DU_CHAMP`, `champDeMention`). Les rubriques imposées par le règlement
 (`regles.MENTIONS_OBLIGATOIRES` : horaires, formule, arbitrage, tarifs, rappel des frais dus
@@ -213,8 +215,8 @@ deuxième règle en JS sans le même croisement.
 | Point | Description |
 |-------|-------------|
 | Plancher = première catégorie | Le règlement vise « les premières catégories » : le contrôle porte sur le premier appel de chaque journée, pas sur chaque épreuve |
-| Sabre vs samedi | Deux cas du règlement peuvent s'appliquer le même jour. Le cas sabre est retenu et l'ambiguïté remontée en C19 — à trancher avec la CRA |
-| M13 hors délai | Absent de la table du règlement : tarif annoncé signalé en C14, jamais calculé d'office |
+| Sabre vs samedi / sans équipes | Tranché par l'ATR le 11/12/2026 : en sabre, le plancher sabre (appel 9h00) s'applique sans ambiguïté ; aucun avertissement |
+| M13 hors délai | La table du règlement (p. 10) omet M13 ; l'ATR a confirmé le 11/12/2026 que le ×3 s'applique : 30 € individuel, 90 € équipes. Barème et contrôle C14 comme pour les autres catégories |
 | Barème d'arbitrage | Officiel FFE 2026-2027 (`BAREME_PROVISOIRE = False`). La note générée cite `BAREME_SOURCE` ; à repasser en provisoire si la saison suivante démarre sans informations financières |
 | Vétérans et arbitrage | Règlement 2026-2027 : la règle « vétérans fleuret/sabre, 3 à 8 tireurs → 1 arbitre » est supprimée. Régime unique 4-8 → 1, 9+ → 2, y compris vétérans. Retirée de `generateur.py` et `formulaire_club.py` (qui l'imprimaient encore alors que `regles.py` l'avait déjà abandonnée). Une note qui annonce encore « 3 à 8 » est relevée par C32 (quotas lus par l'import) |
 | Tournois | Le règlement 2026-2027 range « ER ou tournois » en engagement club. Décision du 10/12/2026 : les tournois sont libres, NotesOrga n'interfère pas — pas de type `tournoi`, ne pas en ajouter |

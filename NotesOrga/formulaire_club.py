@@ -34,9 +34,12 @@ def constantes():
         "saison": R.SAISON,
         "source": R.SOURCE,
         "genere_le": datetime.now().strftime("%d/%m/%Y"),
-        "types": [{"cle": k, "libelle": R.LIBELLES_TYPE.get(k, k), "niveau": v}
-                  for k, v in R.NIVEAU_ENGAGEMENT.items()],
+        "types": [{"cle": k, "libelle": R.LIBELLES_TYPE.get(k, k),
+                   "niveau": R.NIVEAU_ENGAGEMENT[k]} for k in R.TYPES_PROPOSES],
         "categories": list(R.TARIFS.keys()),
+        "categories_lib": R.CATEGORIES_LIB,
+        "phrase_engagement": {"club": R.phrase_engagement("club"),
+                              "ligue": R.phrase_engagement("ligue")},
         "tarifs": R.TARIFS,
         "tarifs_hors_delai": R.TARIFS_HORS_DELAI,
         "planchers": R.PLANCHERS,
@@ -51,6 +54,9 @@ def constantes():
         "lien_helloasso_hd": R.LIEN_HELLOASSO_HD,
         "lien_helloasso_hd_court": R.LIEN_HELLOASSO_HD_COURT,
         "formule_individuel": R.FORMULE_INDIVIDUEL,
+        "formules_equipes": {"petits": [[lo, t] for lo, _hi, t in R.FORMULES_EQUIPES],
+                             "plus_meme_jour": R.FORMULE_EQUIPES_5PLUS_MEME_JOUR,
+                             "plus_autre_jour": R.FORMULE_EQUIPES_5PLUS_AUTRE_JOUR},
         "max_logos": 8,
         "logo_ligue": G.logo_ligue(),
         "arbitrage": {
@@ -124,7 +130,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--bleu2);outline-o
 .vign img{max-width:100%;max-height:60px;object-fit:contain;display:block;margin:0 auto 6px}
 .vign .n{font-size:.68rem;color:var(--txt2);margin-bottom:5px;word-break:break-all}
 .tbl-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:.82rem;min-width:1060px}
+table{width:100%;border-collapse:collapse;font-size:.8rem}
+#tb input,#tb select{width:100%;min-width:0;padding:5px 4px;font-size:.8rem}
+#tb input[type=date]{min-width:112px}#tb input[type=time]{min-width:70px}
+#tb select{min-width:74px;padding-right:0}#tb td{padding-left:2px;padding-right:2px}
 th{text-align:left;font-size:.64rem;text-transform:uppercase;letter-spacing:.5px;color:var(--txt2);
  padding:4px;white-space:nowrap}
 td{padding:3px}
@@ -209,7 +218,7 @@ td select{min-width:100px}
   <div class="tbl-wrap"><table><thead><tr>
     <th>Jour</th><th>Catégorie</th><th>Arme</th><th>Genre</th><th>Type</th>
     <th>Appel</th><th>Scratch</th><th>Début</th><th>Tarif €</th><th>Hors délai €</th>
-    <th>Effectif prévu</th><th></th>
+    <th>Effectif</th><th></th>
   </tr></thead><tbody id="tb"></tbody></table></div>
   <div class="hint" id="h_planchers" style="margin-top:8px"></div>
 </section>
@@ -224,7 +233,7 @@ td select{min-width:100px}
     <div class="f"><label>Limite hors délai (×3)</label><input type="date" id="hors_delai_annonce">
       <div class="hint" id="h_hd"></div></div>
     <div class="f large"><label>Où et comment s'engager</label>
-      <textarea id="lien_engagement" placeholder="Extranet FFE ; site du club pour les tireurs étrangers…"></textarea></div>
+      <textarea id="lien_engagement" placeholder="Précisions : tireurs étrangers, site du club… (l'extranet FFE est déjà indiqué)"></textarea></div>
     <div class="f large"><label>Modalités de règlement</label>
       <textarea id="modalites_paiement"></textarea></div>
     <div class="f large"><label>Remboursement (force majeure)</label>
@@ -235,11 +244,8 @@ td select{min-width:100px}
 <section>
   <h2>5 · Formule</h2>
   <div class="grid">
-    <div class="f"><label>Nombre d'équipes engagées</label>
-      <input type="number" min="0" id="nb_equipes_engagees"></div>
-    <div class="f"><label>Équipes le même jour que l'individuel</label>
-      <select id="equipes_meme_jour"><option value="1">Oui</option><option value="0">Non</option></select></div>
-    <div class="f large"><label>Formule par équipes</label><input id="formule_equipes"></div>
+    <div class="f large"><label>Précisions sur la formule (facultatif)</label><input id="formule_equipes"
+      placeholder="La formule du règlement est imprimée d'office"></div>
   </div>
   <div class="hint" style="margin-top:8px" id="h_formule"></div>
 </section>
@@ -351,7 +357,6 @@ function noteVide(){
   var n = {_format:"note-organisation-lrege", _version:1, _saison:C.saison,
            lieu:{}, organisateur:{}, epreuves:[], mentions:{},
            logos:{club:null, partenaires:[]},
-           nb_equipes_engagees:null, equipes_meme_jour:true,
            niveau_engagement:"", championnat_regional:false};
   TXT.forEach(function(c){ set(n,c,""); });
   C.mentions.forEach(function(m){
@@ -436,9 +441,6 @@ function init(){
       e._avant = e.value;
     });
   });
-  ["nb_equipes_engagees","equipes_meme_jour"].forEach(function(c){
-    $(c).addEventListener("input", lire); $(c).addEventListener("change", lire);
-  });
   $("date_debut").addEventListener("change", proposerDates);
   NOTE = noteVide();
   afficher();
@@ -446,8 +448,6 @@ function init(){
 
 function afficher(){
   TXT.forEach(function(c){ var e=$(c); if(e) e.value = get(NOTE,c); });
-  $("nb_equipes_engagees").value = NOTE.nb_equipes_engagees == null ? "" : NOTE.nb_equipes_engagees;
-  $("equipes_meme_jour").value = NOTE.equipes_meme_jour ? "1" : "0";
   forcerObligatoires(NOTE.mentions);
   C.mentions.forEach(function(x){ var e=$("m_"+x.cle); if(e) e.checked = !!NOTE.mentions[x.cle]; });
   dessiner();
@@ -457,9 +457,9 @@ function afficher(){
 
 function lire(){
   TXT.forEach(function(c){ var e=$(c); if(e) set(NOTE,c,e.value); });
-  var nb = $("nb_equipes_engagees").value;
-  NOTE.nb_equipes_engagees = nb === "" ? null : +nb;
-  NOTE.equipes_meme_jour = $("equipes_meme_jour").value === "1";
+  // Le club ne connait pas le nombre d'equipes a l'avance : plus de saisie
+  // (cles d'un ancien .json ignorees).
+  delete NOTE.nb_equipes_engagees; delete NOTE.equipes_meme_jour;
   C.mentions.forEach(function(x){ var e=$("m_"+x.cle); if(e) NOTE.mentions[x.cle] = e.checked; });
   forcerObligatoires(NOTE.mentions);
   var t = C.types.filter(function(x){ return x.cle === NOTE.type_epreuve; })[0];
@@ -494,7 +494,9 @@ function aides(){
   $("h_planchers").innerHTML = txt.length
     ? ("Horaires planchers du règlement (ils portent sur la <b>première catégorie</b> de chaque journée) :<br>" + txt.join("<br>"))
     : "";
-  $("h_formule").innerHTML = "Individuel : " + C.formule_individuel;
+  $("h_formule").innerHTML = "Individuel : " + C.formule_individuel +
+    (NOTE.epreuves.some(function(e){ return e.type === "E"; })
+      ? "<br>Par équipes : la formule du règlement, selon le nombre d'équipes engagées, est imprimée dans la note." : "");
 }
 
 function fr(iso){ var p = iso.split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
@@ -530,16 +532,16 @@ function dessiner(){
     var tr = document.createElement("tr");
     tr.innerHTML =
       '<td><input type="date" data-i="'+i+'" data-k="jour" value="'+(e.jour||"")+'"></td>'+
-      '<td>'+opts(i,"categorie",C.categories,e.categorie)+'</td>'+
+      '<td>'+opts(i,"categorie",C.categories,e.categorie,C.categories_lib)+'</td>'+
       '<td>'+opts(i,"arme",["E","F","S"],e.arme,ARMES)+'</td>'+
       '<td>'+opts(i,"genre",["H","D","M"],e.genre,{H:"Hommes",D:"Dames",M:"Mixte"})+'</td>'+
-      '<td>'+opts(i,"type",["I","E"],e.type,{I:"Individuel",E:"Équipes"})+'</td>'+
+      '<td>'+opts(i,"type",["I","E"],e.type,{I:"Indiv.",E:"Équipes"})+'</td>'+
       '<td><input type="time" data-i="'+i+'" data-k="appel" value="'+(e.appel||"")+'"></td>'+
       '<td><input type="time" data-i="'+i+'" data-k="scratch" value="'+(e.scratch||"")+'"></td>'+
       '<td><input type="time" data-i="'+i+'" data-k="debut" value="'+(e.debut||"")+'"></td>'+
-      '<td><input type="number" style="width:74px" data-i="'+i+'" data-k="tarif" value="'+(e.tarif==null?"":e.tarif)+'"></td>'+
-      '<td><input type="number" style="width:82px" data-i="'+i+'" data-k="tarif_hors_delai" value="'+(e.tarif_hors_delai==null?"":e.tarif_hors_delai)+'"></td>'+
-      '<td><input type="number" style="width:78px" data-i="'+i+'" data-k="effectif_prevu" value="'+(e.effectif_prevu==null?"":e.effectif_prevu)+'"></td>'+
+      '<td><input type="number" style="width:56px" data-i="'+i+'" data-k="tarif" value="'+(e.tarif==null?"":e.tarif)+'"></td>'+
+      '<td><input type="number" style="width:56px" data-i="'+i+'" data-k="tarif_hors_delai" value="'+(e.tarif_hors_delai==null?"":e.tarif_hors_delai)+'"></td>'+
+      '<td><input type="number" style="width:56px" data-i="'+i+'" data-k="effectif_prevu" value="'+(e.effectif_prevu==null?"":e.effectif_prevu)+'"></td>'+
       '<td><button class="sup no-print" onclick="supprimer('+i+')">×</button></td>';
     tb.appendChild(tr);
   });
@@ -673,8 +675,30 @@ function vignettes(){
 // ---------------------------------------------------------------------------
 function esc(t){ return String(t==null?"":t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 function mm(c){ return !!NOTE.mentions[c]; }
+// Montant annonce par le club ; a defaut, bareme du reglement, signale.
+function montant(declare, bareme){
+  if(declare != null) return declare + " €";
+  if(bareme == null) return "non prévu au règlement";
+  return bareme + " € (barème)";
+}
+function phraseEngagement(niveau){
+  return niveau ? (C.phrase_engagement[niveau === "club" ? "club" : "ligue"] || "") : "";
+}
+// Formule par equipes du reglement, pour chaque nombre d'equipes. « Meme
+// jour que l'individuel » : deduit des dates des epreuves saisies.
+function formuleEquipes(eps){
+  var eq = (eps || []).filter(function(e){ return e.type === "E"; });
+  if(!eq.length) return [];
+  var jourInd = {};
+  eps.forEach(function(e){ if(e.type !== "E") jourInd[e.jour || ""] = 1; });
+  var memeJour = eq.every(function(e){ return jourInd[e.jour || ""]; });
+  var F = C.formules_equipes;
+  return F.petits.map(function(x){ return x[0] + " équipes : " + x[1]; })
+    .concat(["5 équipes et plus : " + (memeJour ? F.plus_meme_jour : F.plus_autre_jour)]);
+}
+function libCat(c){ return (C.categories_lib && C.categories_lib[c]) || c; }
 function libEp(e){
-  return (e.categorie||"?") + " " + (ARMES[e.arme]||"?") + " " +
+  return (libCat(e.categorie)||"?") + " " + (ARMES[e.arme]||"?") + " " +
     ({H:"Hommes",D:"Dames",M:"Mixte"}[e.genre]||"") + " — " +
     (e.type === "E" ? "par équipes" : "individuel");
 }
@@ -690,7 +714,17 @@ function jolie(iso){
 function apercuHtml(){
   lire();
   var L = [], n = 0;
-  function sec(titre, corps){ if(corps) L.push("<h2>" + (++n) + ". " + titre + "</h2>" + corps); }
+  // Le titre reste sur la meme page que son premier bloc (pas de titre
+  // orphelin en bas de page).
+  function sec(titre, corps){
+    if(!corps) return;
+    var m = corps.match(/^(<(p|ul|table)\b[\s\S]*?<\/\2>)([\s\S]*)$/);
+    var tete = m ? m[1] : corps, reste = m ? m[3] : "";
+    // « jour » ou phrase d'introduction suivie d'un tableau court : ensemble
+    var t2 = reste.match(/^(<table\b[\s\S]*?<\/table>)([\s\S]*)$/);
+    if(m && m[2] === "p" && t2 && (t2[1].match(/<tr>/g) || []).length <= 16){ tete += t2[1]; reste = t2[2]; }
+    L.push('<div class="k"><h2>' + (++n) + ". " + titre + "</h2>" + tete + "</div>" + reste);
+  }
   function ul(items){ return items.length ? "<ul>" + items.map(function(x){ return "<li>"+x+"</li>"; }).join("") + "</ul>" : ""; }
   function tbl(head, rows){
     return "<table><thead><tr>" + head.map(function(h){ return "<th>"+esc(h)+"</th>"; }).join("") + "</tr></thead>" +
@@ -701,13 +735,14 @@ function apercuHtml(){
   var t = C.types.filter(function(x){ return x.cle === NOTE.type_epreuve; })[0];
   var dates = jolie(NOTE.date_debut) + (NOTE.date_fin && NOTE.date_fin !== NOTE.date_debut ? " et " + jolie(NOTE.date_fin) : "");
   var id = ["Épreuve : " + esc(t ? t.libelle : "—"),
-            "Catégories : " + esc([...new Set(NOTE.epreuves.map(function(e){ return e.categorie; }))].join(", ") || "—"),
+            "Catégories : " + esc([...new Set(NOTE.epreuves.map(function(e){ return libCat(e.categorie); }))].join(", ") || "—"),
             "Date : " + esc(dates || "—"),
             "Lieu : " + esc(NOTE.lieu.salle || "—")];
   if(mm("lieu_adresse")) id.push("Adresse : " + esc([NOTE.lieu.adresse, NOTE.lieu.cp, NOTE.lieu.ville].filter(Boolean).join(" ")));
   id.push("Club organisateur : " + esc(NOTE.organisateur.club || "—"));
   if(mm("contact_organisateur")) id.push("Responsable : " + esc([NOTE.organisateur.contact, NOTE.organisateur.tel, NOTE.organisateur.email].filter(Boolean).join(" — ") || "—"));
-  sec("La compétition", ul(id) + (mm("acces_parking") && NOTE.lieu.acces ? "<p>Accès / stationnement : " + esc(NOTE.lieu.acces) + "</p>" : ""));
+  if(mm("acces_parking") && NOTE.lieu.acces) id.push("Accès / stationnement : " + esc(NOTE.lieu.acces));
+  sec("La compétition", ul(id));
 
   if(mm("horaires") && NOTE.epreuves.length){
     var jours = grouper(), h = "";
@@ -719,14 +754,16 @@ function apercuHtml(){
     sec("Programme et horaires", h);
   }
 
-  var eng = "<p>Les engagements sont pris <b>par " +
-    (t ? (t.niveau === "club" ? "le club" : "la Ligue Régionale") : "—") + "</b>.</p>";
-  if(mm("lien_engagement") && NOTE.lien_engagement) eng += "<p>" + esc(NOTE.lien_engagement) + "</p>";
+  // Une seule phrase : qui engage (niveau fixe par le reglement, I.E), puis
+  // les precisions du club.
+  var eng = "<p>" + phraseEngagement(t ? t.niveau : "") +
+    (mm("lien_engagement") && NOTE.lien_engagement ? " " + esc(NOTE.lien_engagement) : "") + "</p>";
   if(mm("tarifs") && NOTE.epreuves.length){
     eng += tbl(["Épreuve","Droit d'engagement","Hors délai (×3)"],
       NOTE.epreuves.map(function(e){
-        return [libEp(e), (e.tarif==null?"—":e.tarif+" €"),
-                (e.tarif_hors_delai==null?"—":e.tarif_hors_delai+" €")]; }));
+        var mode = e.type === "E" ? "equipes" : "individuel";
+        return [libEp(e), montant(e.tarif, (C.tarifs[e.categorie]||{})[mode]),
+                montant(e.tarif_hors_delai, (C.tarifs_hors_delai[e.categorie]||{})[mode])]; }));
   }
   var puces = [];
   if(NOTE.cloture_annoncee) puces.push("Clôture des engagements : <b>" + esc(jolie(NOTE.cloture_annoncee)) + "</b> à 23h59.");
@@ -745,8 +782,11 @@ function apercuHtml(){
                "Présence dès le début de la journée de compétition."]);
     sec("Arbitrage", ul(arb));
   }
-  if(mm("formule")) sec("Formule de la compétition", "<p>" + esc(C.formule_individuel) + "</p>" +
-    (NOTE.formule_equipes ? "<p>Par équipes : " + esc(NOTE.formule_equipes) + "</p>" : ""));
+  if(mm("formule")) sec("Formule de la compétition",
+    "<p>" + (formuleEquipes(NOTE.epreuves).length ? "<b>Individuel :</b> " : "") + esc(C.formule_individuel) + "</p>" +
+    (formuleEquipes(NOTE.epreuves).length
+      ? "<p><b>Par équipes</b>, selon le nombre d'équipes engagées :</p>" + ul(formuleEquipes(NOTE.epreuves).map(esc)) : "") +
+    (NOTE.formule_equipes ? "<p>Précisions : " + esc(NOTE.formule_equipes) + "</p>" : ""));
 
   var cadre = "";
   [["directoire_technique","Directoire technique"],["controle_materiel","Matériel"],
@@ -776,29 +816,31 @@ function apercuHtml(){
     '@page{size:A4;margin:16mm}' +
     'body{font-family:Georgia,serif;color:#1a2233;max-width:800px;margin:0 auto;padding:24px;line-height:1.45;font-size:11pt}' +
     '.bandeau{background:#FFF3CD;color:#856404;border:1px solid #F0D48A;border-radius:6px;padding:8px 12px;font-family:system-ui,sans-serif;font-size:9pt;margin-bottom:16px}' +
-    '.entete{display:flex;align-items:flex-start;gap:16px}' +
-    '.entete{align-items:center}' +
-    '.entete img{max-height:34mm;max-width:70mm;object-fit:contain}.entete .t{flex:1}' +
-    '.entete img.ligue{max-height:16mm;max-width:28mm}' +
+    '.logos{display:flex;justify-content:space-between;align-items:center;min-height:14mm;margin-bottom:8px}' +
+    '.logos img{max-height:26mm;max-width:70mm;object-fit:contain}' +
+    '.logos img.ligue{max-height:18mm;max-width:30mm;margin-left:auto}' +
     'thead{display:table-header-group}tr,li{break-inside:avoid}h2{break-after:avoid}' +
-    'h1{font-size:18pt;color:#1F3864;margin:0 0 2px}' +
-    '.st{color:#6B7A99;font-size:10pt;margin-bottom:18px;border-bottom:2px solid #C9A84C;padding-bottom:10px}' +
-    'h2{font-size:12pt;color:#1F3864;margin:20px 0 8px;border-left:4px solid #C9A84C;padding-left:8px}' +
-    'table{border-collapse:collapse;width:100%;margin:8px 0;font-size:10pt}' +
-    'th{background:#1F3864;color:#fff;text-align:left;padding:5px 8px}' +
-    'td{border-bottom:1px solid #dde3f0;padding:5px 8px}' +
-    'ul{margin:6px 0 6px 18px}li{margin:3px 0}p{margin:6px 0}' +
+    '.k{break-inside:avoid}p,li{orphans:2;widows:2}' +
+    'h1{font-size:19pt;line-height:1.2;color:#1F3864;margin:0 0 2px}' +
+    '.st{color:#6B7A99;font-size:10pt;margin-bottom:10px;border-bottom:2px solid #C9A84C;padding-bottom:8px}' +
+    'h2{font-size:12pt;color:#1F3864;margin:16px 0 6px;border-left:4px solid #C9A84C;padding-left:8px}' +
+    'table{border-collapse:collapse;width:100%;margin:6px 0;font-size:9.5pt}' +
+    'th{background:#1F3864;color:#fff;text-align:left;padding:4px 8px}' +
+    'td{border-bottom:1px solid #dde3f0;padding:3px 8px}' +
+    'ul{margin:4px 0 4px 18px}li{margin:2px 0}p{margin:5px 0}' +
     '.partenaires{margin-top:26px;border-top:2px solid #C9A84C;padding-top:10px}' +
     '.partenaires .l{font-size:9pt;color:#6B7A99;margin-bottom:7px;text-transform:uppercase;letter-spacing:1px}' +
     '.partenaires .b{display:flex;flex-wrap:wrap;gap:14px;align-items:center}' +
     '.partenaires img{max-height:16mm;max-width:38mm;object-fit:contain}' +
     '</style></head><body>' +
-    '<div class="entete">' +
+    // Rangee des logos (club a gauche, Ligue a droite), puis le titre sur
+    // toute la largeur.
+    '<div class="logos">' +
     (NOTE.logos.club ? '<img src="'+NOTE.logos.club+'" alt="">' : '') +
-    '<div class="t"><h1>' + esc(NOTE.intitule || "Note d'organisation") + '</h1>' +
-    '<div class="st">Note d\'organisation — saison ' + esc(C.saison) + '</div></div>' +
     (C.logo_ligue ? '<img class="ligue" src="'+C.logo_ligue+'" alt="Ligue Régionale d\'Escrime du Grand Est">' : '') +
     '</div>' +
+    '<h1>' + esc(NOTE.intitule || "Note d'organisation") + '</h1>' +
+    '<div class="st">Note d\'organisation — saison ' + esc(C.saison) + '</div>' +
     L.join("") + band + '</body></html>';
 }
 
