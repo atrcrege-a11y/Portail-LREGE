@@ -337,6 +337,32 @@ finally:
     G.LOGO_LIGUE_FICHIER = vrai
     del G._logo_ligue_cache[:]
 
+# --- remarques d'Illkirch : en-tete, engagements, bareme, Vetérans --------
+ok(C["categories_lib"].get("Veterans") == "Vétérans" and "Veterans" in C["categories"],
+   "libelle Vétérans / cle Veterans")
+ok("Les engagements sont pris" not in HTML, "ancienne phrase « engagements pris par le club »")
+ok(C["phrase_engagement"]["club"] == R.phrase_engagement("club"), "phrase d'engagement non injectee")
+ok('<option value="">—</option><option value="1">Oui</option>' in HTML,
+   "« équipes le même jour » a une valeur par défaut")
+ok("min-width:1060px" not in HTML, "tableau des épreuves plus large que la page")
+if _node_dispo():
+    fns = "\n".join(re.search(r"(function %s\(.*?\n\})\n" % f, HTML, re.S).group(1)
+                    for f in ("montant", "phraseEngagement", "libCat"))
+    script = fns + "\nvar C = " + json.dumps({k: C[k] for k in ("phrase_engagement", "categories_lib")}) + \
+        ";\nconsole.log(JSON.stringify([montant(null, 30), montant(12, 30), montant(null, undefined)," + \
+        "phraseEngagement('club'), phraseEngagement('ligue'), libCat('Veterans'), libCat('M15')]));\n"
+    f = os.path.join(ICI, "_illkirch.js")
+    io.open(f, "w", encoding="utf-8").write(script)
+    rr = subprocess.run(["node", f], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    os.remove(f)
+    ok(rr.returncode == 0, "node (illkirch) : %s" % rr.stderr[:300])
+    if rr.returncode == 0:
+        v = json.loads(rr.stdout)
+        ok(v[:3] == ["30 € (barème)", "12 €", "non prévu au règlement"], "hors délai non saisi : %r" % v[:3])
+        ok(v[3] == "Les engagements sont effectués par les clubs sur l'extranet FFE."
+           and "Ligue Régionale" in v[4], "phrase d'engagement : %r" % v[3:5])
+        ok(v[5:] == ["Vétérans", "M15"], "libelle categorie : %r" % v[5:])
+
 # le formulaire club embarque le logo pour son apercu
 ok(C.get("logo_ligue") == ll, "logo de la ligue non injecte dans le formulaire club")
 

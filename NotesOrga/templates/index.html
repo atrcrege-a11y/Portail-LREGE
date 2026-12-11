@@ -521,7 +521,7 @@ function dessinerEpreuves(){
     var tr = document.createElement("tr");
     tr.innerHTML =
       '<td><input type="date" data-i="'+i+'" data-k="jour" value="'+(e.jour||"")+'"></td>'+
-      '<td>'+sel(i,"categorie",REF.categories,e.categorie)+'</td>'+
+      '<td>'+sel(i,"categorie",REF.categories,e.categorie,REF.categories_lib)+'</td>'+
       '<td>'+sel(i,"arme",["E","F","S"],e.arme,ARMES)+'</td>'+
       '<td>'+sel(i,"genre",["H","D","M"],e.genre,{H:"H",D:"D",M:"Mixte"})+'</td>'+
       '<td>'+sel(i,"type",["I","E"],e.type,{I:"Indiv.",E:"Équipes"})+'</td>'+

@@ -455,6 +455,33 @@ d = _dets(["Arbitrage", "De 4 à 8 tireurs engagés : 1 arbitre"])
 ok(d.get("arbitrage_annonce", {}).get("affichage", "").startswith("1 arbitre dès 4 tireurs"),
    "detection quotas : %r" % d.get("arbitrage_annonce"))
 
+# --- 5quater. Relecture d'une note produite par le formulaire club --------
+_L = ["Épreuve Régionale n°2 Sabre", "Date : dimanche 17 janvier 2027",
+      "Adresse : 12 rue des Escrimeurs 67400 Illkirch-Graffenstaden",
+      "Club organisateur : Cercle d'Escrime d'Illkirch-Graffenstaden",
+      "Programme et horaires", "Épreuve Appel Scratch Début",
+      "M15 Sabre Hommes — individuel 09:00 09:30 09:45",
+      "M13 Sabre Dames — individuel 09:00 09:30 09:45",
+      "Épreuve Droit d'engagement Hors délai (×3)",
+      "M15 Sabre Hommes — individuel 10 € 30 €",
+      "M13 Sabre Dames — individuel 10 € —",
+      "4 à 8 tireurs engagés (vétérans compris) → 1 arbitre ; 9 et plus → 2 arbitres",
+      "6. Cadre technique et sécurité", "Directoire technique : désigné par la Ligue."]
+_r = I.detecter({"source": "pdf", "texte": "\n".join(_L), "tableaux": [], "lignes": _L})
+_d = {x["champ"]: x for x in _r["detections"]}
+_e = {(e["categorie"], e["genre"]): e for e in _r["epreuves"]}
+ok(_e[("M15", "H")]["tarif"] == 10 and _e[("M15", "H")]["tarif_hors_delai"] == 30,
+   "ligne « 10 € 30 € » : %r" % _e.get(("M15", "H")))
+ok(_e[("M13", "D")]["tarif"] == 10 and _e[("M13", "D")]["tarif_hors_delai"] is None,
+   "ligne M13 « 10 € — » : %r" % _e.get(("M13", "D")))
+ok(not _r["montants_orphelins"], "montants orphelins : %r" % _r["montants_orphelins"])
+ok(_d["lieu.adresse"]["valeur"] == "12 rue des Escrimeurs", "adresse : %r" % _d["lieu.adresse"]["valeur"])
+ok(_d["organisateur.club"]["valeur"] == "Cercle d'Escrime d'Illkirch-Graffenstaden",
+   "club : %r" % _d["organisateur.club"]["valeur"])
+ok(_r["mentions"]["securite"] is False, "titre « Cadre technique et sécurité » lu comme mention")
+ok(_d["arbitrage_annonce"]["valeur"]["individuel"] == [[1, 4], [2, 9]],
+   "tranche « 9 et plus → 2 » : %r" % _d["arbitrage_annonce"]["valeur"])
+
 # --- 6. Route /api/importer ----------------------------------------------
 import app as A
 A.DATA_FILE = os.path.join(ICI, "notes_import_test.json")

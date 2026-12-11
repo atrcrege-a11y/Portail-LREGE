@@ -237,7 +237,9 @@ def test_appel_conforme_samedi_avec_equipes():
     assert R.synthese(anos)["bloquants"] == 0, [a["message"] for a in anos if a["niveau"] == R.BLOQUANT]
 
 
-def test_sabre_samedi_ambiguite_signalee():
+def test_sabre_prime_sans_c19():
+    # Decision ATR 11/12/2026 : en sabre, le plancher sabre s'applique sans
+    # ambiguite, le samedi comme le dimanche -> ni C20 ni C19.
     n = note_conforme()
     n["date_debut"] = n["date_fin"] = "2026-03-14"
     n["cloture_annoncee"] = "2026-03-04"
@@ -246,7 +248,12 @@ def test_sabre_samedi_ambiguite_signalee():
         e["appel"], e["scratch"], e["debut"] = "09:00", "09:30", "09:45"
     anos = R.controler(n)
     assert "C20" not in codes(anos)          # plancher sabre 09h00 retenu
-    assert "C19" in codes(anos)              # mais l'ambiguite est remontee
+    assert "C19" not in codes(anos)          # et plus d'avertissement
+    n["date_debut"] = n["date_fin"] = "2026-03-15"     # dimanche
+    n["cloture_annoncee"] = "2026-03-04"
+    for e in n["epreuves"]:
+        e["jour"] = "2026-03-15"
+    assert "C19" not in codes(R.controler(n))
 
 
 def test_tarif_faux():

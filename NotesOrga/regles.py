@@ -45,6 +45,25 @@ TARIFS = {
     "Veterans": {"individuel": 15, "equipes": 40},
 }
 # Hors delais : x3. Le reglement ne publie PAS de ligne M13 dans cette table.
+# Libelles affiches des categories (les cles restent sans accent : elles
+# figurent dans les .json deja enregistres).
+CATEGORIES_LIB = {"Veterans": "Vétérans"}
+
+
+def lib_categorie(c):
+    return CATEGORIES_LIB.get(c, c)
+
+
+def phrase_engagement(niveau):
+    """Qui engage les tireurs (reglement I.E, p. 9-10), en une phrase."""
+    if niveau == "club":
+        return "Les engagements sont effectués par les clubs sur l'extranet FFE."
+    if niveau:
+        return ("Les engagements sont effectués par la Ligue Régionale (épreuve sur "
+                "sélection), et non par les clubs.")
+    return ""
+
+
 TARIFS_HORS_DELAI = {
     "M15": {"individuel": 30, "equipes": 90},
     "M17": {"individuel": 45, "equipes": 120},
@@ -313,10 +332,10 @@ def planchers_du_jour(epreuves_du_jour, est_samedi, championnat_regional=False):
     """Plancher horaire applicable à la première épreuve d'une journée.
 
     Retourne (dict plancher, clé, liste d'ambiguïtés).
-    Le règlement énonce quatre cas sans ordre de priorité explicite. Le cas
-    'sabre' est spécifique à l'arme : il est retenu quand la première épreuve
-    de la journée est au sabre, et toute divergence avec un autre cas
-    applicable est REMONTÉE, pas masquée.
+    Le règlement énonce quatre cas. Le cas 'sabre' est spécifique à l'arme :
+    quand la première épreuve de la journée est au sabre, il s'applique sans
+    ambiguïté (décision ATR du 11/12/2026 : « le sabre prime ») — plus de C19
+    pour ce cas. C19 ne sert plus qu'au rappel « championnat régional ».
     """
     ambigu = []
     avec_equipes = any(e.get("type") == "E" for e in epreuves_du_jour)
@@ -333,14 +352,6 @@ def planchers_du_jour(epreuves_du_jour, est_samedi, championnat_regional=False):
         cle = "sans_equipes"
 
     if sabre:
-        autre = PLANCHERS[cle]
-        if cle != "equipes" and _hm(autre["appel"]) > _hm(PLANCHERS["sabre"]["appel"]):
-            ambigu.append(
-                "Deux cas du règlement s'appliquent à cette journée : « %s » "
-                "(appel %s) et « %s » (appel %s). Le cas sabre, spécifique à "
-                "l'arme, est retenu — à confirmer avec la CRA."
-                % (autre["libelle"], autre["appel"],
-                   PLANCHERS["sabre"]["libelle"], PLANCHERS["sabre"]["appel"]))
         cle = "sabre"
 
     plancher = dict(PLANCHERS[cle])
@@ -395,7 +406,7 @@ def _a(code, niveau, message, reference="", champ=""):
 
 def libelle_epreuve(e):
     return "%s %s %s %s" % (
-        e.get("categorie") or "?",
+        lib_categorie(e.get("categorie")) or "?",
         ARMES_LIB.get(e.get("arme"), "?"),
         GENRES_LIB.get(e.get("genre"), ""),
         "par équipes" if e.get("type") == "E" else "individuel")
@@ -677,7 +688,7 @@ def controler(note):
                      REF_FORMULES, "match_3e_place_individuel"))
     nb_eq = note.get("nb_equipes_engagees")
     if nb_eq:
-        f = formule_equipes(nb_eq, bool(note.get("equipes_meme_jour", True)))
+        f = formule_equipes(nb_eq, note.get("equipes_meme_jour") is not False)
         decl = (note.get("formule_equipes") or "").strip()
         if not decl:
             an.append(_a("C24", AVERTISSEMENT,

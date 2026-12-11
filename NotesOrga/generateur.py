@@ -26,7 +26,7 @@ def _jolie_date(d):
 
 def _libelle_epreuve(e):
     return "%s %s %s — %s" % (
-        e.get("categorie", "?"),
+        R.lib_categorie(e.get("categorie", "?")),
         ARMES.get(e.get("arme"), "?"),
         GENRES.get(e.get("genre"), ""),
         "par équipes" if e.get("type") == "E" else "individuel")
@@ -67,7 +67,7 @@ def estimation_arbitrage(note):
 
 
 def _cats(note):
-    return sorted({e.get("categorie") for e in (note.get("epreuves") or []) if e.get("categorie")})
+    return sorted({R.lib_categorie(e.get("categorie")) for e in (note.get("epreuves") or []) if e.get("categorie")})
 
 
 def _a_des_equipes(note):
@@ -215,11 +215,10 @@ def construire(note):
             sections.append({"titre": "Programme et horaires", "blocs": blocs})
 
     # -- 3. Engagements ----------------------------------------------------
-    blocs = [("p", "Les engagements sont pris <b>par %s</b>."
-              % ("le club" if niveau == "club" else "la Ligue Régionale"
-                 if niveau else "— (type d'épreuve non référencé)"))]
+    phrase = R.phrase_engagement(niveau) or "Engagements : — (type d'épreuve non référencé)."
     if m(note, "lien_engagement") and note.get("lien_engagement"):
-        blocs.append(("p", note["lien_engagement"]))
+        phrase += " " + note["lien_engagement"]
+    blocs = [("p", phrase)]
     if m(note, "tarifs"):
         lignes = []
         for e in note.get("epreuves") or []:
@@ -320,7 +319,7 @@ def construire(note):
             if nb:
                 blocs.append(("p", "Épreuves par équipes (%d équipes engagées) : %s."
                               % (nb, R.formule_equipes(
-                                  nb, bool(note.get("equipes_meme_jour", True))))))
+                                  nb, note.get("equipes_meme_jour") is not False))))
             else:
                 blocs.append(("p", "Épreuves par équipes : la formule dépend du nombre "
                                    "d'équipes engagées (2 → match de finale ; 3 → poule "
