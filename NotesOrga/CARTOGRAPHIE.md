@@ -143,7 +143,7 @@ quelle ; le `.json` sert à reprendre la saisie et, si le club le souhaite, au c
 Chaque rubrique facultative a sa case **« dans la note »** à côté du champ qui la remplit
 (`MENTION_DU_CHAMP`, `champDeMention`). Les rubriques imposées par le règlement
 (`regles.MENTIONS_OBLIGATOIRES` : horaires, formule, arbitrage, tarifs, rappel des frais dus
-en cas d'absence, hors délai HelloAsso) sont listées en section 6, cochées et non
+en cas d'absence, hors délai HelloAsso ; plus, par **choix de la Ligue hors règlement** (décision ATR du 11/12/2026), adresse de la salle et contact du responsable) sont listées en section 6, cochées et non
 décochables ; `forcerObligatoires` les rétablit aussi dans un ancien `.json`.
 Une rubrique (mention) se coche d'elle-même quand le club saisit du texte dans un champ vide
 (`MENTION_DU_CHAMP`, `mentionAuto`) ; une décoche du club est respectée. La ligne de quotas

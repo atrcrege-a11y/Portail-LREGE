@@ -256,6 +256,7 @@ FAC = set(k for k, _ in R.MENTIONS) - OBL
 ok(OBL and OBL < set(k for k, _ in R.MENTIONS), "mentions obligatoires inconnues : %r" % OBL)
 ok(set(mc.values()) == FAC, "rubriques facultatives sans case a cote d'un champ : %r / en trop : %r"
    % (FAC - set(mc.values()), set(mc.values()) - FAC))
+ok({"lieu_adresse", "contact_organisateur"} <= OBL, "adresse / contact non obligatoires")
 ok(all(x["obligatoire"] == (x["cle"] in OBL) and (not x["obligatoire"] or x["base"])
        for x in C["mentions"]), "drapeau / base des mentions obligatoires mal injectes")
 ok("checked disabled" in HTML, "rubriques obligatoires decochables")

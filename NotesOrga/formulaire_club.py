@@ -247,7 +247,7 @@ td select{min-width:100px}
 <section>
   <h2>6 · Rubriques obligatoires</h2>
   <div class="mentions" id="mentions"></div>
-  <div class="hint" style="margin-top:8px">Imposées par le règlement : elles figurent toujours
+  <div class="hint" style="margin-top:8px">Imposées par le règlement ou par la Ligue : elles figurent toujours
     dans la note. Les autres rubriques se choisissent avec la case
     <b>« dans la note »</b> placée à côté de chaque champ ; elle se coche d'elle-même dès que
     vous écrivez, et vous pouvez la décocher.</div>
@@ -313,9 +313,8 @@ var TXT = ["intitule","type_epreuve","date_debut","date_fin","cloture_annoncee",
   "partenaires_titre"];
 
 // Champ texte -> rubrique (mention) qui l'imprime dans la note.
-var MENTION_DU_CHAMP = {"lieu.adresse":"lieu_adresse", "lieu.acces":"acces_parking",
-  "organisateur.contact":"contact_organisateur", "organisateur.tel":"contact_organisateur",
-  "organisateur.email":"contact_organisateur", "lien_engagement":"lien_engagement",
+// (adresse et contact : rubriques obligatoires, sans case — cf. MENTIONS_OBLIGATOIRES)
+var MENTION_DU_CHAMP = {"lieu.acces":"acces_parking", "lien_engagement":"lien_engagement",
   "modalites_paiement":"modalites_paiement", "remboursement":"remboursement",
   "directoire_technique":"directoire_technique", "controle_materiel":"controle_materiel",
   "tenue_epreuves":"tenue_epreuves", "securite":"securite", "restauration":"restauration",

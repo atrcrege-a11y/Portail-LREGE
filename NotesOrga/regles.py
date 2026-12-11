@@ -239,6 +239,10 @@ MENTIONS_OBLIGATOIRES = {
     "tarifs":               "I.E Montant des engagements, p. 10",
     "rappel_absence":       "I.E frais dus en cas d'absence, p. 10",
     "hors_delai_helloasso": "I.E hors délai réglé sur HelloAsso, p. 10-11",
+    # Hors reglement : choix de la Ligue (ATR, decision du 11/12/2026) — une
+    # note sans adresse ni contact n'est pas exploitable.
+    "lieu_adresse":         "choix de la Ligue (hors règlement)",
+    "contact_organisateur": "choix de la Ligue (hors règlement)",
 }
 
 
