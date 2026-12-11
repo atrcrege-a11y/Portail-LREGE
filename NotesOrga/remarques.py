@@ -28,6 +28,7 @@ SECTIONS = {
     R.REF_MONTANTS_HD: "I.E « Montant des engagements hors délais », p. 10",
     R.REF_HORAIRES: "I.B.5 « Horaires des compétitions », p. 7",
     R.REF_FORMULES: "I.B.3 « Formule des compétitions », p. 5-6",
+    R.REF_ARBITRAGE: "I.B.4 « Arbitrage », p. 6",
     R.REF_USAGE: "usage LREGE / cahier des charges FFE (hors règlement régional)",
 }
 

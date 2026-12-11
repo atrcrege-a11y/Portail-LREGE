@@ -835,7 +835,7 @@ function dessinerImport(){
   var h = '<div class="imp-t">Champs détectés</div>';
   IMP.detections.forEach(function(d, i){
     h += '<div class="dtc"><input type="checkbox" class="dch" data-i="'+i+'"'+(d.a_verifier ? '' : ' checked')+'>' +
-      '<div><div class="l">'+esc(d.libelle)+' — <span class="v">'+esc(String(d.valeur))+'</span></div>' +
+      '<div><div class="l">'+esc(d.libelle)+' — <span class="v">'+esc(d.affichage || String(d.valeur))+'</span></div>' +
       (d.extrait ? '<div class="x">« '+esc(d.extrait)+' »</div>' : '') +
       (d.note ? '<div class="n">'+esc(d.note)+'</div>' : '') +
       '</div></div>';

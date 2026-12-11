@@ -29,6 +29,7 @@ NOTE_VIDE = {
     "match_3e_place_individuel": False,
     "championnat_regional": False, "categorie_unique": False,
     "afficher_bareme_arbitres": False,
+    "arbitrage_annonce": None,   # quotas lus par l'import (C32 / C33), jamais saisis
     "modalites_paiement": "", "directoire_technique": "", "controle_materiel": "",
     "restauration": "", "recompenses": "", "infos_diverses": "",
     "lien_engagement": "", "remboursement": "", "tenue_epreuves": "", "securite": "",

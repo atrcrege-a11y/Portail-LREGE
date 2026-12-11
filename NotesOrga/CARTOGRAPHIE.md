@@ -26,8 +26,8 @@ règlement ne tranche pas est remonté comme avertissement, jamais résolu silen
 | `app.py` | ~230 | Flask 5007, persistance JSON atomique, routes API |
 | `templates/index.html` | ~700 | Interface : formulaire + panneau de contrôle temps réel |
 | `tests/test_regles.py` | 25 cas | Moteur de règles — `python tests/test_regles.py` |
-| `tests/test_app.py` | 49 assertions | Bout-en-bout Flask + PDF + remarques au club — `python tests/test_app.py` |
-| `tests/test_import.py` | 90 assertions | Import PDF et DOCX sur fixtures générées — `python tests/test_import.py` |
+| `tests/test_app.py` | 51 assertions | Bout-en-bout Flask + PDF + remarques au club — `python tests/test_app.py` |
+| `tests/test_import.py` | 99 assertions | Import PDF et DOCX sur fixtures générées — `python tests/test_import.py` |
 | `tests/test_formulaire.py` | 69 assertions | Formulaire club + **comparaison JS/Python des dates sur 730 jours** — `python tests/test_formulaire.py` |
 | `static/logo_lrege.png` | — | Logo LREGE apposé d'office sur toute note — **remplacer ce fichier suffit** |
 | `static/logo_lrege_negatif.png` | — | Version blanc sur fond noir, non utilisée — conservée pour mémoire |
@@ -80,6 +80,8 @@ un second l'annule, un compteur à zéro est désactivé.
 | C29 | avertissement | Période de plus de 3 jours — erreur de mois probable |
 | C30 | avertissement | La date annoncée en clôture est en réalité le lundi d'ouverture extranet |
 | C31 | avertissement | Date d'ouverture extranet annoncée ≠ lundi précédant la compétition |
+| C32 | bloquant | Quotas d'arbitrage **annoncés** (lus par l'import, `arbitrage_annonce`) ≠ barème p.6 (`arbitres_dus_individuel` / `arbitres_dus_equipes`) ; ER1, ER1-H2036, ER2, autres ER, Championnat Grand Est seulement (les EN suivent le barème FFE) |
+| C33 | avertissement | Quotas rapportés à la durée de la compétition au lieu de « par arme et par journée » |
 
 ## 5. Routes
 
@@ -209,7 +211,7 @@ deuxième règle en JS sans le même croisement.
 | Sabre vs samedi | Deux cas du règlement peuvent s'appliquer le même jour. Le cas sabre est retenu et l'ambiguïté remontée en C19 — à trancher avec la CRA |
 | M13 hors délai | Absent de la table du règlement : tarif annoncé signalé en C14, jamais calculé d'office |
 | Barème d'arbitrage | Officiel FFE 2026-2027 (`BAREME_PROVISOIRE = False`). La note générée cite `BAREME_SOURCE` ; à repasser en provisoire si la saison suivante démarre sans informations financières |
-| Vétérans et arbitrage | Règlement 2026-2027 : la règle « vétérans fleuret/sabre, 3 à 8 tireurs → 1 arbitre » est supprimée. Régime unique 4-8 → 1, 9+ → 2, y compris vétérans. Retirée de `generateur.py` et `formulaire_club.py` (qui l'imprimaient encore alors que `regles.py` l'avait déjà abandonnée). Pas de code de contrôle dédié : seule C25 (mention arbitrage) est concernée |
+| Vétérans et arbitrage | Règlement 2026-2027 : la règle « vétérans fleuret/sabre, 3 à 8 tireurs → 1 arbitre » est supprimée. Régime unique 4-8 → 1, 9+ → 2, y compris vétérans. Retirée de `generateur.py` et `formulaire_club.py` (qui l'imprimaient encore alors que `regles.py` l'avait déjà abandonnée). Une note qui annonce encore « 3 à 8 » est relevée par C32 (quotas lus par l'import) |
 | Tournois | Le règlement 2026-2027 range « ER ou tournois » en engagement club. Décision du 10/12/2026 : les tournois sont libres, NotesOrga n'interfère pas — pas de type `tournoi`, ne pas en ajouter |
 | Annexe arbitrage | `generateur.estimation_arbitrage(note)` cumule les effectifs prévus **par journée, arme et type** (individuel / équipes), H, D et catégories confondus, puis applique `arbitres_dus_individuel` / `arbitres_dus_equipes` (règlement p.6). Avant 2026-12 le calcul était fait épreuve par épreuve : fleuret 3 H + 3 D affichait 0 + 0 au lieu de 1. Chiffre = maximum dû par un club qui engagerait tout l'effectif ; indicatif. Absente de l'aperçu du formulaire club |
 | Formulaire hors ligne | `test_formulaire` interdit toute ressource chargée (src/href http, url(), @import, fetch) ; les seules URL tolérées dans le fichier sont les deux liens HelloAsso, affichés en texte |

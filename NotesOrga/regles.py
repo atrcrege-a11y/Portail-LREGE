@@ -366,6 +366,7 @@ REF_MONTANTS = "Montant des engagements"
 REF_MONTANTS_HD = "Montant des engagements hors délais"
 REF_HORAIRES = "Horaires des compétitions"
 REF_FORMULES = "Formules de compétition"
+REF_ARBITRAGE = "Arbitrage"
 REF_USAGE = "Usage LREGE / cahier des charges FFE (hors règlement régional)"
 
 ARMES_LIB = {"E": "épée", "F": "fleuret", "S": "sabre"}
@@ -383,6 +384,49 @@ def libelle_epreuve(e):
         ARMES_LIB.get(e.get("arme"), "?"),
         GENRES_LIB.get(e.get("genre"), ""),
         "par équipes" if e.get("type") == "E" else "individuel")
+
+
+def _quota_conforme(arbitres, seuil, dus):
+    """Vrai si « `arbitres` arbitre(s) a partir de `seuil` » est le bareme `dus` :
+    a `seuil` on doit exactement `arbitres`, et un de moins en dessous."""
+    return dus(seuil) == arbitres and (seuil <= 1 or dus(seuil - 1) < arbitres)
+
+
+# Epreuves auxquelles s'applique le bareme d'arbitrage du reglement regional
+# (I.B.4, p.6). Les epreuves nationales suivent le reglement FFE de l'arbitrage
+# (ex. veterans fleuret/sabre : 1 arbitre des 3 tireurs) : pas de C32.
+TYPES_QUOTAS_LREGE = ("ER1", "ER1-H2036", "ER2", "ER-autre", "Championnat-Grand-Est")
+
+
+def controler_quotas(q, type_epreuve=None):
+    """C32 / C33 : quotas d'arbitrage ANNONCES dans la note (lus par l'import)
+    face au bareme du reglement (arbitres_dus_individuel / _equipes, p.6).
+    Rien a controler si la note n'en annonce pas (formulaire club, generateur :
+    le texte imprime vient deja du reglement ; quotas absents -> C25)."""
+    an = []
+    if not q or type_epreuve not in TYPES_QUOTAS_LREGE:
+        return an
+    faux = []
+    for arb, seuil in q.get("individuel") or []:
+        if not _quota_conforme(arb, seuil, arbitres_dus_individuel):
+            faux.append("%d arbitre%s à partir de %d tireurs" % (arb, "s" if arb > 1 else "", seuil))
+    for arb, seuil in q.get("equipes") or []:
+        if not _quota_conforme(arb, seuil, arbitres_dus_equipes):
+            faux.append("%d arbitre%s à partir de %d équipes" % (arb, "s" if arb > 1 else "", seuil))
+    if faux:
+        an.append(_a("C32", BLOQUANT,
+                     "Quotas d'arbitrage annoncés non conformes : %s. Le règlement prévoit, "
+                     "par club, par arme et par journée : 4 à 8 tireurs → 1 arbitre ; 9 et "
+                     "plus → 2 arbitres (vétérans compris) ; par équipes : 1 ou 2 équipes → "
+                     "1 arbitre, 3 ou 4 → 2, 5 ou 6 → 3, et ainsi de suite."
+                     % " ; ".join(faux), REF_ARBITRAGE, "arbitrage_annonce"))
+    if q.get("base") == "competition":
+        an.append(_a("C33", AVERTISSEMENT,
+                     "Les quotas d'arbitrage semblent rapportés à la durée de la compétition ; "
+                     "le règlement les calcule par arme et par journée. Préciser la base de "
+                     "calcul (la présence des arbitres sur toute la journée reste exigée).",
+                     REF_ARBITRAGE, "arbitrage_annonce"))
+    return an
 
 
 def controler(note):
@@ -631,7 +675,8 @@ def controler(note):
                      "La note ne rappelle pas les obligations d'arbitrage des clubs "
                      "(calcul par arme et par journée, niveau %s minimum, présence dès "
                      "le début de la journée)." % NIVEAU_ARBITRE_MIN,
-                     "Arbitrage", "mentions.arbitrage"))
+                     REF_ARBITRAGE, "mentions.arbitrage"))
+    an.extend(controler_quotas(note.get("arbitrage_annonce"), note.get("type_epreuve")))
 
     # --- Mentions ---------------------------------------------------------
     m = note.get("mentions") or {}
