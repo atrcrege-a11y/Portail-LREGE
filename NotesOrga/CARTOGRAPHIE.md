@@ -25,7 +25,7 @@ règlement ne tranche pas est remonté comme avertissement, jamais résolu silen
 | `importateur.py` | ~330 | `extraire()` PDF/DOCX + `detecter()` → champs détectés avec extrait source |
 | `app.py` | ~230 | Flask 5007, persistance JSON atomique, routes API |
 | `templates/index.html` | ~700 | Interface : formulaire + panneau de contrôle temps réel |
-| `tests/test_regles.py` | 25 cas | Moteur de règles — `python tests/test_regles.py` |
+| `tests/test_regles.py` | 32 cas | Moteur de règles — `python tests/test_regles.py` |
 | `tests/test_app.py` | 53 assertions | Bout-en-bout Flask + PDF + remarques au club — `python tests/test_app.py` |
 | `tests/test_import.py` | 106 assertions | Import PDF et DOCX sur fixtures générées — `python tests/test_import.py` |
 | `tests/test_formulaire.py` | 96 assertions | Formulaire club + **comparaison JS/Python des dates sur 730 jours** — `python tests/test_formulaire.py` |
@@ -140,7 +140,7 @@ remarques (bouton « Remarques au club », `remarques.py`). Le formulaire n'est 
 pour produire la note : son bouton **Imprimer / PDF** sort la note du club, à publier telle
 quelle ; le `.json` sert à reprendre la saisie et, si le club le souhaite, au contrôle.
 
-Types d'épreuve proposés (formulaire club et interface) : ER1, ER1 – H2036, ER2, Championnat Grand Est (`regles.TYPES_PROPOSES`, décision ATR du 11/12/2026). `NIVEAU_ENGAGEMENT` reste complet : une note d'un autre type reste lisible et contrôlée, affichée « hors liste ».
+Types d'épreuve proposés (formulaire club et interface) : ER1, ER2, ER3, ER1 – H2036, Championnat Grand Est (`regles.TYPES_PROPOSES`, décision ATR du 11/12/2026). `NIVEAU_ENGAGEMENT` reste complet : une note d'un autre type reste lisible et contrôlée, affichée « hors liste ».
 Le formulaire club ne demande plus le nombre d'équipes ni « équipes le même jour » (décision ATR du 11/12/2026 : le club ne les connaît pas à l'avance). Dès qu'une épreuve par équipes est saisie, la note imprime la formule du règlement pour 2, 3, 4 et 5 équipes et plus (`formuleEquipes`), « même jour » étant déduit des dates des épreuves ; le champ texte ne sert plus qu'aux précisions.
 Chaque rubrique a sa case **« dans la note »** SOUS le champ qui la remplit, à la place des textes d'aide
 (`MENTION_DU_CHAMP`, `champDeMention`). Les rubriques imposées par le règlement

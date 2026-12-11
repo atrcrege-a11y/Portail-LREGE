@@ -111,6 +111,7 @@ NIVEAU_ENGAGEMENT = {
     "ER1":                     "club",
     "ER1-H2036":               "club",
     "ER2":                     "club",
+    "ER3":                     "club",     # « autres ER » (p. 10) ; ajout ATR 11/12/2026
     "ER-autre":                "club",
     "EN":                      "club",
     "quart-CDF-equipes":       "club",
@@ -135,6 +136,7 @@ LIBELLES_TYPE = {
     "ER1": "Épreuve Régionale n°1",
     "ER1-H2036": "Épreuve Régionale n°1 — H2036",
     "ER2": "Épreuve Régionale n°2",
+    "ER3": "Épreuve Régionale n°3",
     "ER-autre": "Autre Épreuve Régionale",
     "EN": "Épreuve Nationale",
     "quart-CDF-equipes": "1/4 Championnat de France par équipes",
@@ -428,9 +430,9 @@ def _quota_conforme(arbitres, seuil, dus):
 # decision ATR du 11/12/2026 : epreuves regionales 1 et 2, H2036 et
 # championnat regional. NIVEAU_ENGAGEMENT reste complet : une note d'un autre
 # type reste lisible et controlee, mais ce type n'est plus propose.
-TYPES_PROPOSES = ("ER1", "ER1-H2036", "ER2", "Championnat-Grand-Est")
+TYPES_PROPOSES = ("ER1", "ER2", "ER3", "ER1-H2036", "Championnat-Grand-Est")
 
-TYPES_QUOTAS_LREGE = ("ER1", "ER1-H2036", "ER2", "ER-autre", "Championnat-Grand-Est")
+TYPES_QUOTAS_LREGE = ("ER1", "ER1-H2036", "ER2", "ER3", "ER-autre", "Championnat-Grand-Est")
 
 
 def controler_quotas(q, type_epreuve=None, plusieurs_jours=True):

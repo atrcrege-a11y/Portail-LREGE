@@ -342,7 +342,7 @@ ok(C["categories_lib"].get("Veterans") == "Vétérans" and "Veterans" in C["cate
    "libelle Vétérans / cle Veterans")
 ok(C["tarifs_hors_delai"].get("M13") == {"individuel": 30, "equipes": 90},
    "hors delai M13 non prerempli : %r" % C["tarifs_hors_delai"].get("M13"))
-ok([t["cle"] for t in C["types"]] == ["ER1", "ER1-H2036", "ER2", "Championnat-Grand-Est"],
+ok([t["cle"] for t in C["types"]] == ["ER1", "ER2", "ER3", "ER1-H2036", "Championnat-Grand-Est"],
    "types proposes au club : %r" % [t["cle"] for t in C["types"]])
 ok('value="EN"' not in HTML, "type national encore propose au club")
 ok("Les engagements sont pris" not in HTML, "ancienne phrase « engagements pris par le club »")

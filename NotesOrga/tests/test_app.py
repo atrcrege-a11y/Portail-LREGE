@@ -36,8 +36,8 @@ ok(r.status_code == 200 and b"NotesOrga" in r.data, "GET / KO (%s)" % r.status_c
 r = c.get("/api/referentiel")
 ref = r.get_json()
 ok(r.status_code == 200, "referentiel KO")
-ok(len(ref["types"]) == 22, "referentiel : %d types" % len(ref["types"]))
-ok([t["cle"] for t in ref["types"] if t["propose"]] == ["ER1", "ER1-H2036", "ER2", "Championnat-Grand-Est"],
+ok(len(ref["types"]) == 23, "referentiel : %d types" % len(ref["types"]))
+ok([t["cle"] for t in ref["types"] if t["propose"]] == ["ER1", "ER2", "ER3", "ER1-H2036", "Championnat-Grand-Est"],
    "types proposes : %r" % [t["cle"] for t in ref["types"] if t["propose"]])
 ok("typeHorsListe(NOTE.type_epreuve)" in c.get("/").get_data(as_text=True),
    "une note d'un type hors liste perdrait son type a l'affichage")

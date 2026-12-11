@@ -256,6 +256,14 @@ def test_sabre_prime_sans_c19():
     assert "C19" not in codes(R.controler(n))
 
 
+def test_er3_type_club_soumis_aux_quotas():
+    assert R.NIVEAU_ENGAGEMENT["ER3"] == "club"
+    assert "ER3" in R.TYPES_PROPOSES and "ER3" in R.TYPES_QUOTAS_LREGE
+    n = note_conforme()
+    n["type_epreuve"] = "ER3"
+    assert R.synthese(R.controler(n))["bloquants"] == 0
+
+
 def test_tarif_faux():
     n = note_conforme()
     n["epreuves"][0]["tarif"] = 12
