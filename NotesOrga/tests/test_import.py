@@ -472,7 +472,7 @@ _d = {x["champ"]: x for x in _r["detections"]}
 _e = {(e["categorie"], e["genre"]): e for e in _r["epreuves"]}
 ok(_e[("M15", "H")]["tarif"] == 10 and _e[("M15", "H")]["tarif_hors_delai"] == 30,
    "ligne « 10 € 30 € » : %r" % _e.get(("M15", "H")))
-ok(_e[("M13", "D")]["tarif"] == 10 and _e[("M13", "D")]["tarif_hors_delai"] is None,
+ok(_e[("M13", "D")]["tarif"] == 10 and _e[("M13", "D")]["tarif_hors_delai"] is None,  # « — » non lu
    "ligne M13 « 10 € — » : %r" % _e.get(("M13", "D")))
 ok(not _r["montants_orphelins"], "montants orphelins : %r" % _r["montants_orphelins"])
 ok(_d["lieu.adresse"]["valeur"] == "12 rue des Escrimeurs", "adresse : %r" % _d["lieu.adresse"]["valeur"])

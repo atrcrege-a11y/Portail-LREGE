@@ -64,7 +64,10 @@ def phrase_engagement(niveau):
     return ""
 
 
+# M13 : confirmé par l'ATR le 11/12/2026, la table du règlement omet M13
+# (p. 10) ; le principe « 3 fois le droit d'engagement » s'applique.
 TARIFS_HORS_DELAI = {
+    "M13": {"individuel": 30, "equipes": 90},
     "M15": {"individuel": 30, "equipes": 90},
     "M17": {"individuel": 45, "equipes": 120},
     "M20": {"individuel": 45, "equipes": 120},

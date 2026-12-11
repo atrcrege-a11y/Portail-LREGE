@@ -340,6 +340,8 @@ finally:
 # --- remarques d'Illkirch : en-tete, engagements, bareme, Vetérans --------
 ok(C["categories_lib"].get("Veterans") == "Vétérans" and "Veterans" in C["categories"],
    "libelle Vétérans / cle Veterans")
+ok(C["tarifs_hors_delai"].get("M13") == {"individuel": 30, "equipes": 90},
+   "hors delai M13 non prerempli : %r" % C["tarifs_hors_delai"].get("M13"))
 ok("Les engagements sont pris" not in HTML, "ancienne phrase « engagements pris par le club »")
 ok(C["phrase_engagement"]["club"] == R.phrase_engagement("club"), "phrase d'engagement non injectee")
 ok('<option value="">—</option><option value="1">Oui</option>' in HTML,

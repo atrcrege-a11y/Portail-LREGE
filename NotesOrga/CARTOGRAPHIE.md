@@ -39,7 +39,7 @@ règlement ne tranche pas est remonté comme avertissement, jamais résolu silen
 |-----------|---------|
 | `PLANCHERS` | 4 cas d'horaires planchers (équipes 9h / sabre 9h / sans équipes 10h / samedi sans équipes 11h) |
 | `CHAMPIONNAT_APPEL_MIN` | `09:00` — pas d'appel avant 9h aux championnats régionaux |
-| `TARIFS`, `TARIFS_HORS_DELAI` | Droits d'engagement ; **pas de ligne M13 hors délai dans le règlement** |
+| `TARIFS`, `TARIFS_HORS_DELAI` | Droits d'engagement ; M13 hors délai ajouté (30 € / 90 €) : la table du règlement l'omet, confirmé par l'ATR le 11/12/2026 |
 | `DELAI_SAMEDI` / `DELAI_DIMANCHE` | 9 / 10 **jours francs** → la clôture tombe toujours le **mercredi** précédant la semaine de compétition, pour un début samedi comme dimanche |
 | `NIVEAU_ENGAGEMENT` | 22 types d'épreuve → `club` ou `ligue` (2026-2027 : `ER1-H2036`, ex-`ER1-H2032`) |
 | `BAREME_ARBITRES` | Officiel — `BAREME_SOURCE` = informations financières FFE 2026-2027, `BAREME_PROVISOIRE = False` (montants inchangés) |
@@ -214,7 +214,7 @@ deuxième règle en JS sans le même croisement.
 |-------|-------------|
 | Plancher = première catégorie | Le règlement vise « les premières catégories » : le contrôle porte sur le premier appel de chaque journée, pas sur chaque épreuve |
 | Sabre vs samedi / sans équipes | Tranché par l'ATR le 11/12/2026 : en sabre, le plancher sabre (appel 9h00) s'applique sans ambiguïté ; aucun avertissement |
-| M13 hors délai | Absent de la table du règlement : tarif annoncé signalé en C14, jamais calculé d'office |
+| M13 hors délai | La table du règlement (p. 10) omet M13 ; l'ATR a confirmé le 11/12/2026 que le ×3 s'applique : 30 € individuel, 90 € équipes. Barème et contrôle C14 comme pour les autres catégories |
 | Barème d'arbitrage | Officiel FFE 2026-2027 (`BAREME_PROVISOIRE = False`). La note générée cite `BAREME_SOURCE` ; à repasser en provisoire si la saison suivante démarre sans informations financières |
 | Vétérans et arbitrage | Règlement 2026-2027 : la règle « vétérans fleuret/sabre, 3 à 8 tireurs → 1 arbitre » est supprimée. Régime unique 4-8 → 1, 9+ → 2, y compris vétérans. Retirée de `generateur.py` et `formulaire_club.py` (qui l'imprimaient encore alors que `regles.py` l'avait déjà abandonnée). Une note qui annonce encore « 3 à 8 » est relevée par C32 (quotas lus par l'import) |
 | Tournois | Le règlement 2026-2027 range « ER ou tournois » en engagement club. Décision du 10/12/2026 : les tournois sont libres, NotesOrga n'interfère pas — pas de type `tournoi`, ne pas en ajouter |

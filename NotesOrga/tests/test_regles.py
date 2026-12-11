@@ -263,13 +263,16 @@ def test_tarif_faux():
     assert "C13" in codes(anos)
 
 
-def test_tarif_hors_delai_m13_hors_table():
+def test_tarif_hors_delai_m13():
+    # Confirme par l'ATR le 11/12/2026 : M13 hors delai = 3 x 10 = 30 €.
     n = note_conforme()
     for e in n["epreuves"]:
         e["categorie"] = "M13"
         e["tarif"], e["tarif_hors_delai"] = 10, 30
-    anos = R.controler(n)
-    assert "C14" in codes(anos)              # M13 absent de la table hors delais
+    assert "C14" not in codes(R.controler(n))
+    for e in n["epreuves"]:
+        e["tarif_hors_delai"] = 25
+    assert "C15" in codes(R.controler(n))    # montant different : ecart bloquant
 
 
 def test_cloture_fausse():
