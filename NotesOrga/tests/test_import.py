@@ -315,6 +315,82 @@ v2n = _valeurs(neg2)
 ok(not any(k in v2n for k in ("organisateur.contact", "organisateur.club", "lieu.salle")),
    "detection inventee sur texte neutre : %r" % v2n)
 
+# --- 5ter. Formulations reelles 2026-2027 (extraits anonymises) ------------
+def _det_l(lignes):
+    return _valeurs(I.detecter({"source": "pdf", "texte": "\n".join(lignes),
+                                "tableaux": [], "lignes": list(lignes)}))
+
+# cloture coupee en fin de ligne + extranet « reste ouvert » + courriel CRA
+v = _det_l([
+    "Samedi 10 et Dimanche 11 Octobre 2026",
+    "Les arbitres départementaux sont autorisés avec l'accord de la Présidente de la CRA.",
+    "Demande à faire à arbitrage@escrime-grandest.fr",
+    "Enregistrement des inscriptions en ligne sur le serveur de la FFE jusqu’au mercredi 30",
+    "septembre 2026 à 23H59.",
+    "L'extranet reste ouvert jusqu'au Lundi 5 octobre 2026 à 23h59 pour les retardataires",
+    "Au-delà de la clôture des engagements, il restera possible d’engager un compétiteur",
+    "jusqu’au jeudi 8 octobre 2026 23h59 en payant l’engagement hors délai.",
+    "Tél : 06 00 00 00 03"])
+ok(v.get("date_debut") == "2026-10-10" and v.get("date_fin") == "2026-10-11",
+   "dates groupees « Samedi 10 et Dimanche 11 » : %r / %r" % (v.get("date_debut"), v.get("date_fin")))
+ok(v.get("cloture_annoncee") == "2026-09-30", "cloture sur deux lignes : %r" % v.get("cloture_annoncee"))
+ok(v.get("extranet_annonce") == "2026-10-05", "extranet : %r" % v.get("extranet_annonce"))
+ok(v.get("hors_delai_annonce") == "2026-10-08", "hors delai : %r" % v.get("hors_delai_annonce"))
+ok("organisateur.email" not in v, "courriel de la CRA pris pour l'organisateur : %r" % v.get("organisateur.email"))
+
+# « au plus tard le » + date ligne suivante, « inscription tardive jusqu'au »,
+# courriel CRA avant celui du club
+v = _det_l([
+    "Dimanche 15 Novembre 2026 à Exempleville",
+    "Les engagements pour l'épreuve régionale se feront par les clubs sur extranet au plus tard le",
+    "Mercredi 4 novembre 2026 à 23h59.",
+    "• Inscription tardive possible jusqu’au lundi 9 novembre 2026 à 23 h 59.",
+    "Demande à faire à arbitrage@escrime-grandest.fr",
+    "contact@club-exemple.fr"])
+ok(v.get("date_debut") == "2026-11-15" and "date_fin" not in v,
+   "date de cloture prise pour date de debut : %r" % v.get("date_debut"))
+ok(v.get("cloture_annoncee") == "2026-11-04", "« au plus tard le » : %r" % v.get("cloture_annoncee"))
+ok(v.get("extranet_annonce") == "2026-11-09", "« inscription tardive » : %r" % v.get("extranet_annonce"))
+ok(v.get("organisateur.email") == "contact@club-exemple.fr", "courriel club : %r" % v.get("organisateur.email"))
+
+# « avant lemercredi » (mots colles), « 22novembre », « extranet » lieu
+# d'inscription (pas une date de retardataires), liste des arbitres communiquee
+v = _det_l([
+    "Samedi 21 et Dimanche 22novembre 2026",
+    "La liste des arbitres retenus sera communiquée le jeudi 19 novembre 2026.",
+    "Inscriptions : Elles doivent être enregistrées en ligne sur le serveur de la FFE avant lemercredi 11 novembre 2026 à",
+    "23H59. L’extranet restera ouvert jusqu’au lundi 16 novembre à 23h59 pour les éventuels retardataires."])
+ok(v.get("date_debut") == "2026-11-21" and v.get("date_fin") == "2026-11-22",
+   "dates colle/groupees : %r / %r" % (v.get("date_debut"), v.get("date_fin")))
+ok(v.get("cloture_annoncee") == "2026-11-11", "« avant lemercredi » : %r" % v.get("cloture_annoncee"))
+ok(v.get("extranet_annonce") == "2026-11-16", "extranet sans annee : %r" % v.get("extranet_annonce"))
+v = _det_l([
+    "14 Novembre 2026 à Exempleville",
+    "Les engagements pour le challenge se feront par les clubs sur",
+    "extranet au plus tard le Lundi 9 Novembre 2026 à 23h59."])
+ok(v.get("cloture_annoncee") == "2026-11-09", "cloture « sur / extranet au plus tard » : %r" % v.get("cloture_annoncee"))
+ok("extranet_annonce" not in v, "« extranet » lieu d'inscription lu comme retardataires : %r" % v.get("extranet_annonce"))
+
+# « Date limite » + en-tetes de journee sans annee (5-6 decembre 2026)
+ex = {"source": "pdf", "tableaux": [], "lignes": [
+    "5-6 décembre 2026 à Exempleville",
+    "Samedi 5 décembre - Sabre",
+    "Seniors Sabre Dames 13h00 13h15 13h30",
+    "Dimanche 6 décembre – Épée",
+    "M15 Épée Hommes 8h30 8h45 9h00",
+    " Date limite : Lundi 30 novembre 2026"]}
+ex["texte"] = "\n".join(ex["lignes"])
+r = I.detecter(ex); v = _valeurs(r)
+ok(v.get("date_debut") == "2026-12-05" and v.get("date_fin") == "2026-12-06",
+   "« 5-6 decembre » : %r / %r" % (v.get("date_debut"), v.get("date_fin")))
+ok(v.get("cloture_annoncee") == "2026-11-30", "« Date limite » : %r" % v.get("cloture_annoncee"))
+ok(sorted(e["jour"] for e in r["epreuves"]) == ["2026-12-05", "2026-12-06"],
+   "en-tete de journee sans annee : %r" % [e["jour"] for e in r["epreuves"]])
+# pas de cloture sur une phrase de paiement ou de retard
+v = _det_l(["Samedi 7 novembre 2026",
+            "Les engagements seront à régler au plus tard le mercredi 28 octobre 2026."])
+ok("cloture_annoncee" not in v, "phrase de paiement lue comme cloture : %r" % v.get("cloture_annoncee"))
+
 # --- 6. Route /api/importer ----------------------------------------------
 import app as A
 A.DATA_FILE = os.path.join(ICI, "notes_import_test.json")
