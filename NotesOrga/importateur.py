@@ -336,7 +336,13 @@ def detecter_tarifs(extrait, epreuves):
             continue
         cats = _categories(ligne)
         equipe = bool(re.search(r"\bequipe", _sans_accent(ligne)))
-        if cats and len(montants) == 1:
+        if len(cats) == 1 and len(montants) == 2 and montants[1] == 3 * montants[0]:
+            # ligne de tableau « M15 Sabre Hommes — individuel 10 € 30 € » :
+            # droit d'engagement puis hors delai (x3, reglement I.E).
+            cle = (cats[0], "E" if equipe else "I")
+            rattaches.setdefault(cle, []).append((montants[0], ligne[:160]))
+            rattaches.setdefault(cle + ("hd",), []).append((montants[1], ligne[:160]))
+        elif cats and len(montants) == 1:
             # « M17, M20 et Seniors : 15 € » : un seul montant pour plusieurs
             # categories -> rattache a chacune.
             for cat in cats:
@@ -409,13 +415,19 @@ def detecter_lieu_organisateur(lignes):
     for l in lignes:
         m = RE_CP_VILLE.search(l)
         if m:
-            adr = l[:m.start()].strip(" ,;:-·")
+            adr = re.sub(r"^\s*(?:adresse|lieu)\s*:\s*", "", l[:m.start()],
+                         flags=re.I).strip(" ,;:-·")
             if adr and re.search(r"\d", adr):
                 det.append(_det("lieu.adresse", "Adresse", adr, l, A_VERIFIER, True))
             break
 
     explicite = None
     for l in lignes:
+        m = re.match(r"^\s*club organisateur\s*:\s*(.{3,70}?)\s*$", l, re.I)
+        if m:
+            explicite = (m.group(1).strip(" ,;:."), l)
+            break
+    for l in ([] if explicite else lignes):
         m = RE_ORGANISE.match(l)
         if m and RE_MOT_CLUB.search(_sans_accent(m.group(1))) \
                 and not re.search(r"\bligue\b|\bcomite\b", _sans_accent(m.group(1))):
@@ -509,6 +521,12 @@ def detecter_quotas(lignes):
                     or re.search(r"pas d|aucun", m.group(0)):
                 continue    # borne haute d'une tranche « 4 a 8 tireurs »
             ajoute(m, _nb(m.group(3)), int(m.group(1)), m.group(2))
+        # « 4 a 8 tireurs -> 1 arbitre ; 9 et plus -> 2 arbitres » : tranche
+        # sans unite repetee, qui reprend celle de la tranche precedente
+        for m in re.finditer(r"[;,]\s*(\d{1,2})\s+et\s+(?:plus|au-?\s?dela)\s*[:=>\u2192]\s*" + _N +
+                             r"\s+arbitres?", fen):
+            us = re.findall(U, fen[:m.start()])
+            ajoute(m, _nb(m.group(2)), int(m.group(1)), us[-1] if us else "tireur")
         if trouves:
             extraits.append(lignes[i][:180])
         # base de calcul : la phrase peut etre coupee (« pour la duree /
@@ -722,13 +740,19 @@ def detecter(extrait):
         cle = (e["categorie"], e["type"])
         if cle in rattaches and len(set(v for v, _ in rattaches[cle])) == 1:
             e["tarif"] = rattaches[cle][0][0]
+        hd = rattaches.get(cle + ("hd",))
+        if hd and len(set(v for v, _ in hd)) == 1:
+            e["tarif_hors_delai"] = hd[0][0]
         if dates_epreuve and not e["jour"]:
             e["jour"] = dates_epreuve[0]
 
     # --- Mentions ---------------------------------------------------------
     mentions = {}
+    # un titre de section n'est pas une rubrique : « Cadre technique et
+    # securite » (note produite par NotesOrga) ne vaut pas mention securite
+    texte_mentions = re.sub(r"\d*\.?\s*cadre technique et securite", " ", texte_n)
     for cle, mots in MOTS_MENTIONS.items():
-        mentions[cle] = any(m in texte_n for m in mots)
+        mentions[cle] = any(m in texte_mentions for m in mots)
     mentions["lieu_adresse"] = any(RE_CP_VILLE.search(l) for l in lignes)
     mentions["contact_organisateur"] = bool(RE_MAIL.search(extrait["texte"]) or
                                             RE_TEL.search(extrait["texte"]))
